@@ -1,0 +1,41 @@
+import { Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import type { Request, Response } from "express";
+import type { AppConfig } from "../config/configuration";
+import { ProxyService } from "./proxy.service";
+
+/**
+ * Routes the Learning service's read/write APIs. All routes are protected by
+ * the global JwtAuthGuard, which validates the token before forwarding.
+ */
+@Controller()
+export class LearningProxyController {
+  constructor(
+    private readonly proxy: ProxyService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private base(): string {
+    return this.config.getOrThrow<AppConfig["services"]>("services").learning;
+  }
+
+  @Get("topics")
+  listTopics(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Post("topics")
+  createTopic(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Get("topics/:id/vocabularies")
+  listVocabularies(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Get("vocabularies/:id/flashcard")
+  getFlashcard(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+}

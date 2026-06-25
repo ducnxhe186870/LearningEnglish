@@ -1,0 +1,8 @@
+{
+  "//": "Root tsconfig for editor support only. Each package extends @duancanhan/typescript-config.",
+  "extends": "@duancanhan/typescript-config/base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "exclude": ["node_modules", "dist", ".next", ".turbo"]
+}

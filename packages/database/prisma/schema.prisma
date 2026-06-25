@@ -1,0 +1,206 @@
+// @duancanhan/database — single source of truth for the platform's data model.
+// Mirrors the ERD in system_architecture.md. In the microservices model these
+// tables are logically owned per-service (users → Auth, vocabularies → Learning, ...)
+// but live in one schema for the MVP; keep models grouped so they can be split later.
+
+datasource db {
+  provider  = "postgresql"
+  // Pooled connection used by services at runtime (PgBouncer / Neon pooler).
+  url       = env("DATABASE_URL")
+  // Direct connection used ONLY by migrations (bypasses the pooler).
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ── Auth domain ────────────────────────────────────────────────
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         String   @default("user")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  topics           Topic[]
+  uploadedFiles    UploadedFile[]
+  learningProgress LearningProgress[]
+  quizzes          Quiz[]
+  notifications    Notification[]
+
+  @@map("users")
+}
+
+// ── Learning domain ────────────────────────────────────────────
+model Topic {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabularies Vocabulary[]
+  quizzes      Quiz[]
+
+  @@index([userId])
+  @@map("topics")
+}
+
+model UploadedFile {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  fileName   String   @map("file_name")
+  fileUrl    String   @map("file_url")
+  fileType   String   @map("file_type")
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysisResult AnalysisResult?
+  vocabularies   Vocabulary[]
+
+  @@index([userId])
+  @@map("uploaded_files")
+}
+
+model AnalysisResult {
+  id                String   @id @default(uuid()) @db.Uuid
+  fileId            String   @unique @map("file_id") @db.Uuid
+  contentHash       String   @map("content_hash")
+  rawGeminiResponse Json     @map("raw_gemini_response")
+  status            String   @default("pending")
+  processedAt       DateTime @default(now()) @map("processed_at")
+
+  file UploadedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  // AI cost guardrail: reuse a prior analysis for identical content (dedupe/cache).
+  @@index([contentHash])
+  @@map("analysis_results")
+}
+
+model Vocabulary {
+  id                String   @id @default(uuid()) @db.Uuid
+  topicId           String   @map("topic_id") @db.Uuid
+  fileId            String?  @map("file_id") @db.Uuid
+  word              String
+  ipa               String
+  stress            String
+  partOfSpeech      String   @map("part_of_speech")
+  vietnameseMeaning String   @map("vietnamese_meaning")
+  exampleSentence   String   @map("example_sentence")
+  cefrLevel         String   @map("cefr_level")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  topic            Topic              @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  file             UploadedFile?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  flashcard        Flashcard?
+  learningProgress LearningProgress[]
+  quizQuestions    QuizQuestion[]
+
+  // Hot lookup paths (search-by-word, list-by-topic/file).
+  @@index([word])
+  @@index([topicId])
+  @@index([fileId])
+  @@map("vocabularies")
+}
+
+model Flashcard {
+  id           String   @id @default(uuid()) @db.Uuid
+  vocabularyId String   @unique @map("vocabulary_id") @db.Uuid
+  frontContent String   @map("front_content")
+  backContent  String   @map("back_content")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@map("flashcards")
+}
+
+// ── Spaced repetition (SM-2) ───────────────────────────────────
+model LearningProgress {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  vocabularyId    String   @map("vocabulary_id") @db.Uuid
+  repetitionLevel Int      @default(0) @map("repetition_level")
+  easeFactor      Float    @default(2.5) @map("ease_factor")
+  intervalDays    Int      @default(0) @map("interval_days")
+  nextReviewDate  DateTime @map("next_review_date")
+  lastReviewedAt  DateTime @default(now()) @map("last_reviewed_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  // A user reviews each vocab once; "cards due" queries hit (userId, nextReviewDate).
+  @@unique([userId, vocabularyId])
+  @@index([nextReviewDate])
+  @@index([userId, nextReviewDate])
+  @@map("learning_progress")
+}
+
+// ── Quiz domain ────────────────────────────────────────────────
+model Quiz {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  topicId        String   @map("topic_id") @db.Uuid
+  score          Int      @default(0)
+  totalQuestions Int      @map("total_questions")
+  takenAt        DateTime @default(now()) @map("taken_at")
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  answers   QuizAnswer[]
+
+  @@index([userId])
+  @@index([topicId])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String  @id @default(uuid()) @db.Uuid
+  quizId        String  @map("quiz_id") @db.Uuid
+  vocabularyId  String  @map("vocabulary_id") @db.Uuid
+  questionType  String  @map("question_type")
+  questionText  String  @map("question_text")
+  options       Json
+  correctAnswer String  @map("correct_answer")
+
+  quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary   @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+
+  @@index([quizId])
+  @@map("quiz_questions")
+}
+
+model QuizAnswer {
+  id         String  @id @default(uuid()) @db.Uuid
+  quizId     String  @map("quiz_id") @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  userAnswer String  @map("user_answer")
+  isCorrect  Boolean @map("is_correct")
+
+  quiz     Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@index([questionId])
+  @@map("quiz_answers")
+}
+
+// ── Notifications ──────────────────────────────────────────────
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String
+  content   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notifications")
+}
