@@ -1,0 +1,297 @@
+"use client";
+
+import {
+  Award,
+  Bell,
+  Camera,
+  FileText,
+  LogOut,
+  Minus,
+  Plus,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { LanguageSwitcher } from "@/components/feature/language-switcher";
+import { TopBar } from "@/components/nav/top-bar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useT } from "@/i18n/client";
+import { activityFeed, currentUser } from "@/lib/mock-data";
+import type { ActivityItem } from "@/lib/types";
+import { useAuthStore } from "@/store/auth-store";
+
+const ACTIVITY_ICONS: Record<ActivityItem["kind"], LucideIcon> = {
+  achievement: Award,
+  "review-due": Bell,
+  streak: Sparkles,
+  upload: FileText,
+};
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const t = useT();
+  const { user, logout } = useAuthStore();
+
+  const [name, setName] = useState(user?.name ?? currentUser.name);
+  const [email, setEmail] = useState(user?.email ?? currentUser.email);
+  const [dailyGoal, setDailyGoal] = useState(currentUser.dailyGoal);
+  const [darkMode, setDarkMode] = useState(true);
+  const [aiAdaptive, setAiAdaptive] = useState(true);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function signOut() {
+    logout();
+    router.push("/login");
+  }
+
+  function pickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Revoke the previous preview URL before replacing it so it doesn't leak.
+    if (avatarUrl) URL.revokeObjectURL(avatarUrl);
+    setAvatarUrl(URL.createObjectURL(file));
+  }
+
+  return (
+    <>
+      <TopBar />
+      <div className="mx-auto max-w-2xl space-y-6 px-5 pt-2 lg:px-8 lg:pt-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">
+            {t("settings.title")}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{t("settings.subtitle")}</p>
+        </div>
+
+        {/* User profile */}
+        <Card className="space-y-4">
+          <SectionHeading>{t("settings.userProfile")}</SectionHeading>
+
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <span className="grid size-16 place-items-center overflow-hidden rounded-full bg-brand-gradient text-xl font-bold text-white">
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt="Your avatar"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  name.charAt(0)
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label={t("settings.changePhoto")}
+                className="absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full bg-surface-raised text-foreground shadow-md ring-1 ring-card-border transition-colors hover:bg-[oklch(1_0_0_/_12%)]"
+              >
+                <Camera className="size-3.5" />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={pickAvatar}
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{name}</p>
+              <p className="truncate text-xs text-muted">{email}</p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="mt-1 text-xs font-semibold text-primary-light hover:underline"
+              >
+                {t("settings.changePhoto")}
+              </button>
+            </div>
+          </div>
+
+          <Field label={t("settings.displayName")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label={t("settings.email")}>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Button className="w-full">{t("settings.save")}</Button>
+        </Card>
+
+        {/* Learning preferences */}
+        <Card className="space-y-5">
+          <SectionHeading>{t("settings.prefs")}</SectionHeading>
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium">{t("settings.dailyGoal")}</span>
+            <div className="flex items-center gap-3">
+              <Stepper
+                onClick={() => setDailyGoal((g) => Math.max(5, g - 5))}
+                icon={Minus}
+                label={t("settings.decrease")}
+              />
+              <span className="w-20 text-center text-sm font-semibold">
+                {t("settings.cards", { count: dailyGoal })}
+              </span>
+              <Stepper
+                onClick={() => setDailyGoal((g) => Math.min(100, g + 5))}
+                icon={Plus}
+                label={t("settings.increase")}
+              />
+            </div>
+          </div>
+
+          <Divider />
+
+          <ToggleRow
+            label={t("settings.darkMode")}
+            description={t("settings.interfaceTheme")}
+            checked={darkMode}
+            onChange={setDarkMode}
+          />
+
+          <Divider />
+
+          <ToggleRow
+            label={t("settings.aiAdaptation")}
+            description={t("settings.aiAdaptationDesc")}
+            checked={aiAdaptive}
+            onChange={setAiAdaptive}
+          />
+
+          <Divider />
+
+          {/* Language */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">{t("settings.language")}</p>
+              <p className="text-xs text-muted">{t("settings.languageDesc")}</p>
+            </div>
+            <LanguageSwitcher showLabels />
+          </div>
+        </Card>
+
+        {/* Activity */}
+        <Card className="space-y-1">
+          <div className="mb-3 flex items-center justify-between">
+            <SectionHeading>{t("settings.activity")}</SectionHeading>
+            <button className="text-xs font-semibold text-primary-light hover:underline">
+              {t("settings.markAllRead")}
+            </button>
+          </div>
+          <ul className="space-y-1">
+            {activityFeed.map((item) => {
+              const Icon = ACTIVITY_ICONS[item.kind];
+              return (
+                <li
+                  key={item.id}
+                  className="flex gap-3 rounded-xl px-1 py-2.5"
+                >
+                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(1_0_0_/_8%)] text-primary-light">
+                    <Icon className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">{item.title}</p>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        {item.timeAgo}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted">
+                      {item.detail}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Button variant="danger" className="w-full" onClick={signOut}>
+          <LogOut className="size-4" />
+          {t("settings.signOut")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </h2>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-medium text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Divider() {
+  return <div className="h-px bg-card-border" />;
+}
+
+function Stepper({
+  onClick,
+  icon: Icon,
+  label,
+}: {
+  onClick: () => void;
+  icon: LucideIcon;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="grid size-8 place-items-center rounded-lg bg-[oklch(1_0_0_/_8%)] text-foreground transition-colors hover:bg-[oklch(1_0_0_/_14%)]"
+    >
+      <Icon className="size-4" />
+    </button>
+  );
+}
+
+function ToggleRow({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted">{description}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} label={label} />
+    </div>
+  );
+}
