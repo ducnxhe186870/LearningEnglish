@@ -5,11 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { GoogleIcon } from "@/components/brand/google-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
-import { currentUser } from "@/lib/mock-data";
+import { API_BASE } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
 export default function LoginPage() {
@@ -19,34 +18,37 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function signIn(e?: FormEvent) {
+  async function signIn(e?: FormEvent) {
     e?.preventDefault();
+    setError(null);
     setSubmitting(true);
-    // Mock auth — wire to the Auth service via the gateway later.
-    login({ name: currentUser.name, email: email || currentUser.email });
-    router.push("/");
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!res.ok) throw new Error("invalid");
+      const data = (await res.json()) as {
+        user: { fullName: string; email: string };
+        accessToken: string;
+        refreshToken: string;
+      };
+      login(
+        { name: data.user.fullName, email: data.user.email },
+        { accessToken: data.accessToken, refreshToken: data.refreshToken },
+      );
+      router.push("/dashboard");
+    } catch {
+      setError(t("auth.login.invalid"));
+      setSubmitting(false);
+    }
   }
 
   return (
     <AuthShell title={t("auth.login.title")} subtitle={t("auth.login.subtitle")}>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full"
-        onClick={signIn}
-      >
-        <GoogleIcon className="size-5" />
-        {t("auth.continueWithGoogle")}
-      </Button>
-
-      <div className="my-6 flex items-center gap-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-        <span className="h-px flex-1 bg-card-border" />
-        {t("auth.orEmail")}
-        <span className="h-px flex-1 bg-card-border" />
-      </div>
-
       <form className="space-y-4" onSubmit={signIn}>
         <Input
           type="email"
@@ -76,6 +78,12 @@ export default function LoginPage() {
             </Link>
           </div>
         </div>
+
+        {error ? (
+          <p className="rounded-[--radius-field] border border-danger/30 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
+            {error}
+          </p>
+        ) : null}
 
         <Button type="submit" size="lg" className="w-full" disabled={submitting}>
           {submitting ? t("auth.login.signingIn") : t("auth.login.signIn")}

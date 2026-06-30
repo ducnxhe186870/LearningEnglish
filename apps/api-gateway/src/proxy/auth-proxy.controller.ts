@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { Controller, Get, Patch, Post, Req, Res } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import { Public } from "../auth/public.decorator";
@@ -36,9 +36,26 @@ export class AuthProxyController {
     return this.proxy.forward(req, res, this.base());
   }
 
+  @Public()
+  @Post("forgot-password")
+  forgotPassword(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Public()
+  @Post("reset-password")
+  resetPassword(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
   // Protected by the global JwtAuthGuard before forwarding.
   @Get("me")
   me(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Patch("me")
+  updateMe(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.proxy.forward(req, res, this.base());
   }
 }

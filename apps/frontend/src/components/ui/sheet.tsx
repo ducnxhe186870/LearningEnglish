@@ -65,7 +65,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "absolute inset-y-0 flex w-full max-w-sm flex-col bg-surface shadow-2xl shadow-black/50 transition-transform duration-300 [transition-timing-function:var(--ease-spring)]",
+          "absolute inset-y-0 flex w-full max-w-sm flex-col bg-surface shadow-2xl shadow-[oklch(0.3_0.06_270_/_22%)] transition-transform duration-300 [transition-timing-function:var(--ease-spring)]",
           side === "right"
             ? "right-0 border-l border-card-border"
             : "left-0 border-r border-card-border",
@@ -91,7 +91,7 @@ export function Sheet({
               type="button"
               onClick={onClose}
               aria-label="Close panel"
-              className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
+              className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
             >
               <X className="size-5" />
             </button>

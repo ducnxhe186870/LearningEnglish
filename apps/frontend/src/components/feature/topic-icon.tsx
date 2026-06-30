@@ -29,7 +29,7 @@ export function TopicIcon({
   return (
     <div
       className={cn(
-        "grid size-10 place-items-center rounded-xl bg-[oklch(1_0_0_/_8%)] text-primary-light",
+        "grid size-10 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary ring-1 ring-primary/10",
         className,
       )}
     >

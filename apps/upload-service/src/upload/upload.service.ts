@@ -21,6 +21,15 @@ export interface UploadResult {
   extracted: boolean;
 }
 
+export interface UploadRecordView {
+  id: string;
+  fileName: string;
+  fileType: string;
+  status: "processing" | "done" | "failed";
+  wordCount: number;
+  uploadedAt: Date;
+}
+
 @Injectable()
 export class UploadService {
   private readonly logger = new Logger(UploadService.name);
@@ -162,6 +171,36 @@ export class UploadService {
       });
 
       req.pipe(busboy);
+    });
+  }
+
+  /** List the user's uploads with a derived status and extracted-word count. */
+  async listUploads(userId: string): Promise<UploadRecordView[]> {
+    const files = await prisma.uploadedFile.findMany({
+      where: { userId },
+      orderBy: { uploadedAt: "desc" },
+      take: 20,
+      include: {
+        analysisResult: { select: { status: true } },
+        _count: { select: { vocabularies: true } },
+      },
+    });
+    return files.map((f) => {
+      const wordCount = f._count.vocabularies;
+      const failed = f.analysisResult?.status === "failed";
+      const status: UploadRecordView["status"] = failed
+        ? "failed"
+        : wordCount > 0
+          ? "done"
+          : "processing";
+      return {
+        id: f.id,
+        fileName: f.fileName,
+        fileType: f.fileType,
+        status,
+        wordCount,
+        uploadedAt: f.uploadedAt,
+      };
     });
   }
 }

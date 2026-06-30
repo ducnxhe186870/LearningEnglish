@@ -1,6 +1,22 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { AuthService, type JwtPayload } from "./auth.service";
-import { LoginDto, RefreshDto, RegisterDto } from "./dto";
+import {
+  ForgotPasswordDto,
+  LoginDto,
+  RefreshDto,
+  RegisterDto,
+  ResetPasswordDto,
+  UpdateMeDto,
+} from "./dto";
 import { CurrentUser, JwtAccessGuard } from "./jwt-access.guard";
 
 @Controller("auth")
@@ -24,9 +40,27 @@ export class AuthController {
     return this.auth.refresh(dto.refreshToken);
   }
 
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto.email);
+  }
+
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto.token, dto.password);
+  }
+
   @Get("me")
   @UseGuards(JwtAccessGuard)
   me(@CurrentUser() user: JwtPayload) {
     return this.auth.me(user.sub);
+  }
+
+  @Patch("me")
+  @UseGuards(JwtAccessGuard)
+  updateMe(@CurrentUser() user: JwtPayload, @Body() dto: UpdateMeDto) {
+    return this.auth.updateMe(user.sub, dto.fullName);
   }
 }

@@ -15,7 +15,6 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
 import { Logo } from "@/components/brand/logo";
 import { useT } from "@/i18n/client";
-import { currentUser } from "@/lib/mock-data";
 import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +27,7 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: "/", labelKey: "nav.dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
   { href: "/vocab", labelKey: "nav.myTopics", icon: Library, match: ["/vocab"] },
   { href: "/study", labelKey: "nav.studyQueue", icon: Layers },
   { href: "/quiz", labelKey: "nav.quizzes", icon: ListChecks },
@@ -41,8 +40,8 @@ export function Sidebar() {
   const router = useRouter();
   const t = useT();
   const { user, logout } = useAuthStore();
-  const name = user?.name ?? currentUser.name;
-  const email = user?.email ?? currentUser.email;
+  const name = user?.name ?? "";
+  const email = user?.email ?? "";
 
   function signOut() {
     logout();
@@ -52,7 +51,7 @@ export function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-card-border bg-surface/60 backdrop-blur-xl lg:flex">
       <div className="px-6 py-6">
-        <Link href="/" aria-label="LinguistAI home">
+        <Link href="/dashboard" aria-label="LinguistAI home">
           <Logo size="sm" />
         </Link>
       </div>
@@ -61,8 +60,8 @@ export function Sidebar() {
         <ul className="space-y-1">
           {NAV.map((item) => {
             const active =
-              item.href === "/"
-                ? pathname === "/"
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
                 : (item.match ?? [item.href]).some((p) =>
                     pathname.startsWith(p),
                   );
@@ -75,7 +74,7 @@ export function Sidebar() {
                     "relative flex items-center gap-3 overflow-hidden rounded-[--radius-field] px-3 py-2.5 text-sm font-semibold transition-all duration-300",
                     active
                       ? "bg-gradient-to-r from-primary/25 to-primary/5 text-foreground ring-1 ring-inset ring-primary/20"
-                      : "text-muted hover:translate-x-0.5 hover:bg-[oklch(1_0_0_/_5%)] hover:text-foreground",
+                      : "text-muted hover:translate-x-0.5 hover:bg-[oklch(0_0_0_/_5%)] hover:text-foreground",
                   )}
                 >
                   {active ? (
@@ -108,8 +107,17 @@ export function Sidebar() {
         </Link>
 
         <div className="flex items-center gap-3 rounded-[--radius-field] border border-card-border px-3 py-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-gradient text-sm font-bold text-white">
-            {name.charAt(0)}
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-gradient text-sm font-bold text-white">
+            {user?.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="size-full object-cover"
+              />
+            ) : (
+              name.charAt(0)
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{name}</p>

@@ -18,7 +18,7 @@ export function Progress({ value, className, tone = "accent" }: ProgressProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       className={cn(
-        "h-2 w-full overflow-hidden rounded-full bg-[oklch(1_0_0_/_8%)]",
+        "h-2 w-full overflow-hidden rounded-full bg-[oklch(0_0_0_/_8%)]",
         className,
       )}
     >

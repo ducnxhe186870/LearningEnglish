@@ -1,4 +1,4 @@
-import { Controller, Post, Req, Res } from "@nestjs/common";
+import { Controller, Get, Post, Req, Res } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import type { AppConfig } from "../config/configuration";
@@ -18,6 +18,15 @@ export class UploadProxyController {
 
   @Post()
   upload(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(
+      req,
+      res,
+      this.config.getOrThrow<AppConfig["services"]>("services").upload,
+    );
+  }
+
+  @Get()
+  list(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.proxy.forward(
       req,
       res,

@@ -1,14 +1,22 @@
-import { Clock, Flame, FileText, Sparkles } from "lucide-react";
+"use client";
+
+import { Clock, FileText, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { TopBar } from "@/components/nav/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TopicCard } from "@/components/feature/topic-card";
-import { getServerTranslator } from "@/i18n/server";
-import { currentUser, topics } from "@/lib/mock-data";
+import { useT } from "@/i18n/client";
+import { useMe, useStats, useTopics } from "@/lib/api";
 
-export default async function DashboardPage() {
-  const { t } = await getServerTranslator();
+export default function DashboardPage() {
+  const t = useT();
+  const me = useMe();
+  const stats = useStats();
+  const topics = useTopics();
+  const firstName = me.data?.name?.split(" ")[0] ?? "";
+
+  const recent = (topics.data ?? []).slice(0, 6);
 
   return (
     <>
@@ -17,18 +25,15 @@ export default async function DashboardPage() {
         <header className="animate-fade-up space-y-1">
           <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight lg:text-3xl">
             {t("dashboard.welcome")}{" "}
-            <span className="text-gradient-animated">
-              {currentUser.name.split(" ")[0]}
-            </span>
+            <span className="text-gradient-animated">{firstName}</span>
             <Sparkles className="size-5 animate-pulse text-primary-light" />
           </h1>
           <p className="text-sm text-muted">{t("dashboard.snapshot")}</p>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          {/* Main column */}
           <div className="space-y-6 lg:col-span-2">
-            {/* Learning journey stats */}
+            {/* Learning journey stats — real numbers from /stats */}
             <Card className="relative overflow-hidden border-primary/20">
               <div className="absolute -right-8 -top-8 size-32 rounded-full bg-primary/20 blur-3xl" />
               <h2 className="mb-4 text-sm font-semibold text-muted">
@@ -36,29 +41,30 @@ export default async function DashboardPage() {
               </h2>
               <div className="flex items-stretch gap-4">
                 <Stat
-                  label={t("dashboard.currentStreak")}
-                  value={
-                    <span className="flex items-center gap-1.5 text-accent drop-shadow-[0_0_12px_oklch(0.75_0.16_162_/_55%)]">
-                      {currentUser.streakDays} {t("dashboard.days")}
-                      <Flame className="size-6 animate-pulse text-warning" />
-                    </span>
-                  }
+                  label={t("dashboard.wordsTotal")}
+                  value={stats.data?.wordsTotal ?? "—"}
+                  loading={stats.isLoading}
                 />
                 <div className="w-px bg-card-border" />
                 <Stat
                   label={t("dashboard.wordsMastered")}
-                  value={currentUser.wordsMastered.toLocaleString()}
+                  value={
+                    <span className="text-accent">
+                      {stats.data?.wordsMastered ?? "—"}
+                    </span>
+                  }
+                  loading={stats.isLoading}
                 />
                 <div className="hidden w-px bg-card-border sm:block" />
                 <Stat
                   className="hidden sm:block"
-                  label={t("dashboard.dailyGoal")}
-                  value={`${currentUser.dailyGoal} ${t("dashboard.cards")}`}
+                  label={t("dashboard.reviewsDueShort")}
+                  value={stats.data?.reviewsDue ?? "—"}
+                  loading={stats.isLoading}
                 />
               </div>
             </Card>
 
-            {/* Recent topics */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{t("dashboard.recentTopics")}</h2>
@@ -69,19 +75,38 @@ export default async function DashboardPage() {
                   {t("dashboard.viewAll")}
                 </Link>
               </div>
-              <div className="reveal-stagger grid gap-3 sm:grid-cols-2">
-                {topics.map((topic) => (
-                  <TopicCard key={topic.id} topic={topic} />
-                ))}
-              </div>
+
+              {topics.isLoading ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="h-36 animate-pulse rounded-[--radius-card] border border-card-border bg-[oklch(0_0_0_/_3%)]"
+                    />
+                  ))}
+                </div>
+              ) : recent.length === 0 ? (
+                <Card className="flex flex-col items-center gap-3 py-8 text-center">
+                  <p className="max-w-xs text-sm text-muted">
+                    {t("dashboard.emptyTopics")}
+                  </p>
+                  <Button asChild size="sm">
+                    <Link href="/upload">{t("dashboard.uploadFile")}</Link>
+                  </Button>
+                </Card>
+              ) : (
+                <div className="reveal-stagger grid gap-3 sm:grid-cols-2">
+                  {recent.map((topic) => (
+                    <TopicCard key={topic.id} topic={topic} />
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 
-          {/* Side rail */}
           <div className="space-y-6">
-            {/* Upload prompt */}
             <Card className="flex flex-col items-center gap-3 text-center">
-              <div className="grid size-12 place-items-center rounded-2xl bg-[oklch(1_0_0_/_8%)] text-primary-light">
+              <div className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
                 <FileText className="size-6" />
               </div>
               <div>
@@ -95,14 +120,15 @@ export default async function DashboardPage() {
               </Button>
             </Card>
 
-            {/* Review due */}
             <Card className="border-accent/25 bg-accent/5">
               <div className="mb-1 flex items-center gap-2 text-accent">
                 <Clock className="size-4" />
                 <h3 className="font-bold">{t("dashboard.reviewDue")}</h3>
               </div>
               <p className="mb-4 text-sm text-muted">
-                {t("dashboard.reviewBody", { count: currentUser.reviewsDue })}
+                {t("dashboard.reviewBody", {
+                  count: stats.data?.reviewsDue ?? 0,
+                })}
               </p>
               <Button asChild variant="accent" className="w-full">
                 <Link href="/study">{t("dashboard.startReview")}</Link>
@@ -119,17 +145,21 @@ function Stat({
   label,
   value,
   className,
+  loading,
 }: {
   label: string;
   value: React.ReactNode;
   className?: string;
+  loading?: boolean;
 }) {
   return (
     <div className={`flex-1 ${className ?? ""}`}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-3xl font-extrabold">{value}</p>
+      <p className="mt-1 text-3xl font-extrabold">
+        {loading ? <span className="text-muted-foreground">…</span> : value}
+      </p>
     </div>
   );
 }

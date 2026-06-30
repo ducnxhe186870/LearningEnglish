@@ -54,9 +54,14 @@ export class AiService {
     const cached = await prisma.analysisResult.findFirst({
       where: { contentHash: ctx.contentHash, status: "done" },
     });
+    const cachedItems = cached
+      ? ((cached.rawGeminiResponse as unknown as CachedAnalysis).items ?? [])
+      : [];
 
-    if (cached) {
-      items = (cached.rawGeminiResponse as unknown as CachedAnalysis).items ?? [];
+    // Only trust a non-empty cached result; re-run AI for empty ones so a
+    // previously-failed extraction isn't pinned forever.
+    if (cached && cachedItems.length > 0) {
+      items = cachedItems;
       raw = cached.rawGeminiResponse;
       this.logger.log(`[${ctx.requestId}] cache HIT for ${ctx.contentHash.slice(0, 12)} — skip AI`);
     } else {

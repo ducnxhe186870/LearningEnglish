@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/components/feature/language-switcher";
 import { TopBar } from "@/components/nav/top-bar";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/client";
-import { activityFeed, currentUser } from "@/lib/mock-data";
+import { updateProfileApi, useActivity } from "@/lib/api";
 import type { ActivityItem } from "@/lib/types";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -31,30 +31,89 @@ const ACTIVITY_ICONS: Record<ActivityItem["kind"], LucideIcon> = {
   upload: FileText,
 };
 
+/**
+ * Read an image file and return a square, downscaled JPEG data URL (max `size`
+ * px). Keeps the persisted avatar tiny. Resolves to the original on any failure.
+ */
+function downscaleImage(file: File, size: number): Promise<string> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(objectUrl);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      } catch {
+        resolve(objectUrl);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(objectUrl);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const t = useT();
-  const { user, logout } = useAuthStore();
+  const { user, updateUser, logout } = useAuthStore();
+  const activity = useActivity();
 
-  const [name, setName] = useState(user?.name ?? currentUser.name);
-  const [email, setEmail] = useState(user?.email ?? currentUser.email);
-  const [dailyGoal, setDailyGoal] = useState(currentUser.dailyGoal);
-  const [darkMode, setDarkMode] = useState(true);
+  const [name, setName] = useState(user?.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [dailyGoal, setDailyGoal] = useState(20);
   const [aiAdaptive, setAiAdaptive] = useState(true);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    user?.avatarUrl ?? null,
+  );
+  const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Zustand's persisted state rehydrates from localStorage AFTER the first
+  // client render, so seed the form once it arrives (otherwise the avatar/email
+  // would be stuck on their pre-hydration defaults after a reload).
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (user && !seeded.current) {
+      seeded.current = true;
+      setName(user.name);
+      setEmail(user.email);
+      setAvatarUrl(user.avatarUrl ?? null);
+    }
+  }, [user]);
 
   function signOut() {
     logout();
     router.push("/login");
   }
 
-  function pickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+  function saveProfile() {
+    // Persist the display name to the Auth service; mirror into the local store.
+    void updateProfileApi(name).catch(() => undefined);
+    updateUser({ name, email, avatarUrl });
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 2000);
+  }
+
+  async function pickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Revoke the previous preview URL before replacing it so it doesn't leak.
-    if (avatarUrl) URL.revokeObjectURL(avatarUrl);
-    setAvatarUrl(URL.createObjectURL(file));
+    // Downscale to a small data URL so it persists (survives reload) without
+    // parking a heavy payload in the store.
+    const dataUrl = await downscaleImage(file, 256);
+    setAvatarUrl(dataUrl);
+    updateUser({ avatarUrl: dataUrl });
   }
 
   return (
@@ -90,7 +149,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 aria-label={t("settings.changePhoto")}
-                className="absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full bg-surface-raised text-foreground shadow-md ring-1 ring-card-border transition-colors hover:bg-[oklch(1_0_0_/_12%)]"
+                className="absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full bg-surface-raised text-foreground shadow-md ring-1 ring-card-border transition-colors hover:bg-[oklch(0_0_0_/_12%)]"
               >
                 <Camera className="size-3.5" />
               </button>
@@ -125,7 +184,9 @@ export default function ProfilePage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
-          <Button className="w-full">{t("settings.save")}</Button>
+          <Button className="w-full" onClick={saveProfile}>
+            {saved ? t("settings.saved") : t("settings.save")}
+          </Button>
         </Card>
 
         {/* Learning preferences */}
@@ -154,15 +215,6 @@ export default function ProfilePage() {
           <Divider />
 
           <ToggleRow
-            label={t("settings.darkMode")}
-            description={t("settings.interfaceTheme")}
-            checked={darkMode}
-            onChange={setDarkMode}
-          />
-
-          <Divider />
-
-          <ToggleRow
             label={t("settings.aiAdaptation")}
             description={t("settings.aiAdaptationDesc")}
             checked={aiAdaptive}
@@ -183,21 +235,18 @@ export default function ProfilePage() {
 
         {/* Activity */}
         <Card className="space-y-1">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3">
             <SectionHeading>{t("settings.activity")}</SectionHeading>
-            <button className="text-xs font-semibold text-primary-light hover:underline">
-              {t("settings.markAllRead")}
-            </button>
           </div>
           <ul className="space-y-1">
-            {activityFeed.map((item) => {
+            {(activity.data ?? []).map((item) => {
               const Icon = ACTIVITY_ICONS[item.kind];
               return (
                 <li
                   key={item.id}
                   className="flex gap-3 rounded-xl px-1 py-2.5"
                 >
-                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(1_0_0_/_8%)] text-primary-light">
+                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(0_0_0_/_8%)] text-primary-light">
                     <Icon className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -267,7 +316,7 @@ function Stepper({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-8 place-items-center rounded-lg bg-[oklch(1_0_0_/_8%)] text-foreground transition-colors hover:bg-[oklch(1_0_0_/_14%)]"
+      className="grid size-8 place-items-center rounded-lg bg-[oklch(0_0_0_/_8%)] text-foreground transition-colors hover:bg-[oklch(0_0_0_/_14%)]"
     >
       <Icon className="size-4" />
     </button>

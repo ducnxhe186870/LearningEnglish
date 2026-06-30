@@ -55,7 +55,12 @@ export class GeminiExtractor implements VocabExtractor {
             role: "user",
             parts: [
               { inlineData: { mimeType: input.image.mimeType, data: input.image.base64 } },
-              { text: "Extract vocabulary from this image." },
+              {
+                text:
+                  "Look at this image and build English vocabulary from it. " +
+                  "Read any text shown, and also name the objects, places, and actions you can see. " +
+                  "Return vocabulary words even if there is no written text in the image.",
+              },
             ],
           },
         ]

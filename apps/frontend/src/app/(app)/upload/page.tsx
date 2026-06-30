@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
   CloudUpload,
@@ -9,16 +10,17 @@ import {
   Image as ImageIcon,
   Presentation,
   Sparkles,
-  X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useRouter } from "next/navigation";
+import type { Route } from "next";
+import { useRef, useState, type DragEvent } from "react";
 import { TopBar } from "@/components/nav/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useT } from "@/i18n/client";
-import { recentUploads } from "@/lib/mock-data";
+import { apiFetch, queryKeys, uploadFile, useUploads } from "@/lib/api";
 import type { UploadRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -29,61 +31,67 @@ const FILE_ICONS = {
   image: ImageIcon,
 } as const;
 
-type Phase = "idle" | "uploading" | "extracting" | "done";
+type Phase = "idle" | "uploading" | "extracting" | "done" | "error";
 
-const EXTRACTED_WORDS = 24;
+interface RawTopic {
+  id: string;
+  wordCount: number;
+}
 
 export default function UploadPage() {
   const t = useT();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const uploads = useUploads();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [fileName, setFileName] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  function start(name: string) {
-    setFileName(name);
-    setProgress(0);
-    setPhase("uploading");
-    // Real impl streams Client → Gateway → Upload Service → R2 (never buffered).
-  }
+  const [foundWords, setFoundWords] = useState(0);
+  const [importedTopicId, setImportedTopicId] = useState<string | null>(null);
 
   function reset() {
     setPhase("idle");
     setFileName(null);
-    setProgress(0);
+    setFoundWords(0);
+    setImportedTopicId(null);
+  }
+
+  async function start(file: File) {
+    setFileName(file.name);
+    setPhase("uploading");
+    try {
+      // Snapshot topic word-counts so we can detect what the upload produced.
+      const before = await apiFetch<RawTopic[]>("/topics").catch(() => []);
+      const beforeMap = new Map(before.map((x) => [x.id, x.wordCount]));
+
+      await uploadFile(file); // streams Client → Gateway → Upload → R2
+      setPhase("extracting");
+
+      // Poll for the AI → Learning pipeline to land (event-driven, async).
+      const target = await pollForImport(beforeMap, 15_000);
+      void qc.invalidateQueries({ queryKey: queryKeys.topics });
+      void qc.invalidateQueries({ queryKey: queryKeys.stats });
+      void qc.invalidateQueries({ queryKey: queryKeys.uploads });
+      void qc.invalidateQueries({ queryKey: queryKeys.studyDeck });
+      void uploads.refetch();
+
+      if (target) {
+        setImportedTopicId(target.id);
+        setFoundWords(target.added);
+      }
+      setPhase("done");
+    } catch {
+      setPhase("error");
+    }
   }
 
   function onDrop(e: DragEvent) {
     e.preventDefault();
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) start(file.name);
+    if (file) void start(file);
   }
-
-  // Simulated upload progress. Cleared on cleanup so no timer survives a phase
-  // change or unmount.
-  useEffect(() => {
-    if (phase !== "uploading") return;
-    const id = setInterval(() => {
-      setProgress((p) => Math.min(100, p + Math.random() * 16 + 7));
-    }, 240);
-    return () => clearInterval(id);
-  }, [phase]);
-
-  // Upload complete → hand off to the AI extraction phase.
-  useEffect(() => {
-    if (phase !== "uploading" || progress < 100) return;
-    const t = setTimeout(() => setPhase("extracting"), 450);
-    return () => clearTimeout(t);
-  }, [phase, progress]);
-
-  // AI extraction (the AI Service consuming the FileUploaded event).
-  useEffect(() => {
-    if (phase !== "extracting") return;
-    const t = setTimeout(() => setPhase("done"), 2800);
-    return () => clearTimeout(t);
-  }, [phase]);
 
   const busy = phase === "uploading" || phase === "extracting";
 
@@ -101,9 +109,8 @@ export default function UploadPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          {/* Main panel — dropzone / progress / done */}
           <div className="lg:col-span-2">
-            {phase === "idle" ? (
+            {phase === "idle" || phase === "error" ? (
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -115,17 +122,15 @@ export default function UploadPage() {
                   "flex flex-col items-center gap-4 rounded-[--radius-card] border-2 border-dashed px-6 py-12 text-center transition-colors lg:py-20",
                   dragging
                     ? "border-primary/70 bg-primary/10"
-                    : "border-card-border bg-[oklch(1_0_0_/_3%)]",
+                    : "border-card-border bg-[oklch(0_0_0_/_3%)]",
                 )}
               >
-                <div className="grid size-16 place-items-center rounded-full bg-[oklch(1_0_0_/_8%)] text-primary-light">
+                <div className="grid size-16 place-items-center rounded-full bg-primary/10 text-primary">
                   <CloudUpload className="size-8" />
                 </div>
                 <div>
                   <p className="text-lg font-bold">{t("upload.dropHere")}</p>
-                  <p className="mt-1 text-xs text-muted">
-                    {t("upload.supported")}
-                  </p>
+                  <p className="mt-1 text-xs text-muted">{t("upload.supported")}</p>
                   <p className="text-xs text-muted">{t("upload.maxSize")}</p>
                 </div>
                 <div className="flex items-center gap-4 text-muted-foreground">
@@ -136,120 +141,141 @@ export default function UploadPage() {
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".pdf,.docx,.pptx,.txt,image/*"
+                  accept=".pdf,.docx,.pptx,image/*"
                   className="hidden"
                   onChange={(e) => {
-                    const name = e.target.files?.[0]?.name;
-                    if (name) start(name);
+                    const file = e.target.files?.[0];
+                    if (file) void start(file);
                   }}
                 />
                 <Button onClick={() => inputRef.current?.click()}>
                   <FolderOpen className="size-4" />
                   {t("upload.browse")}
                 </Button>
+                {phase === "error" ? (
+                  <p className="text-sm font-medium text-danger">
+                    {t("upload.uploadError")}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <Card className="overflow-hidden">
-                {/* File header */}
                 <div className="flex items-center gap-3">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[oklch(1_0_0_/_8%)] text-primary-light">
+                  <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                     <FileText className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{fileName}</p>
                     <p className="text-xs text-muted">
                       {phase === "uploading"
-                        ? t("upload.uploading", { pct: Math.round(progress) })
+                        ? t("upload.processing")
                         : phase === "extracting"
-                          ? t("upload.processing")
+                          ? t("upload.aiExtracting")
                           : t("upload.complete")}
                     </p>
                   </div>
-                  {busy ? (
-                    <button
-                      type="button"
-                      onClick={reset}
-                      aria-label={t("upload.cancel")}
-                      className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  ) : null}
+                  {busy ? <Sparkles className="size-4 animate-pulse text-primary" /> : null}
                 </div>
 
-                {/* Uploading */}
                 {phase === "uploading" ? (
                   <div className="mt-5">
-                    <Progress value={progress} tone="brand" />
+                    <Progress value={40} tone="brand" />
                   </div>
                 ) : null}
 
-                {/* AI extracting */}
                 {phase === "extracting" ? (
-                  <div className="mt-5 space-y-4">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-primary-light">
-                      <Sparkles className="size-4 animate-pulse" />
-                      {t("upload.aiExtracting")}
-                    </div>
-                    <div className="space-y-2.5">
-                      {[0, 1, 2, 3].map((i) => (
-                        <SkeletonRow key={i} delay={i * 0.15} />
-                      ))}
-                    </div>
+                  <div className="mt-5 space-y-2.5">
+                    {[0, 1, 2, 3].map((i) => (
+                      <SkeletonRow key={i} delay={i * 0.15} />
+                    ))}
                   </div>
                 ) : null}
 
-                {/* Done */}
                 {phase === "done" ? (
                   <div className="mt-5 flex flex-col items-center gap-4 rounded-2xl border border-accent/25 bg-accent/5 px-6 py-8 text-center">
                     <div className="grid size-14 place-items-center rounded-full bg-accent-gradient text-accent-foreground">
                       <CheckCircle2 className="size-7" />
                     </div>
                     <div>
-                      <p className="font-bold">
-                        {t("upload.extractionComplete")}
-                      </p>
+                      <p className="font-bold">{t("upload.extractionComplete")}</p>
                       <p className="mt-1 text-sm text-muted">
-                        {t("upload.found", { count: EXTRACTED_WORDS })}
+                        {t("upload.found", { count: foundWords })}
                       </p>
                     </div>
                     <div className="flex w-full max-w-xs flex-col gap-2 sm:flex-row">
-                      <Button asChild variant="accent" className="flex-1">
-                        <Link href="/vocab/ai-basics">
+                      {importedTopicId ? (
+                        <Button
+                          variant="accent"
+                          className="flex-1"
+                          onClick={() =>
+                            router.push(`/vocab/${importedTopicId}` as Route)
+                          }
+                        >
                           {t("upload.viewVocabulary")}
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="flex-1"
-                        onClick={reset}
-                      >
+                        </Button>
+                      ) : (
+                        <Button asChild variant="accent" className="flex-1">
+                          <Link href="/vocab">{t("upload.viewVocabulary")}</Link>
+                        </Button>
+                      )}
+                      <Button variant="outline" className="flex-1" onClick={reset}>
                         {t("upload.uploadAnother")}
                       </Button>
                     </div>
-
                   </div>
                 ) : null}
               </Card>
             )}
           </div>
 
-          {/* Recent uploads */}
           <section className="space-y-3">
             <div className="flex items-center gap-2">
               <History className="size-4 text-muted" />
               <h2 className="text-lg font-bold">{t("upload.recent")}</h2>
             </div>
             <div className="space-y-2.5">
-              {recentUploads.map((u) => (
-                <UploadRow key={u.id} record={u} />
-              ))}
+              {uploads.isLoading ? (
+                [0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="h-16 animate-pulse rounded-[--radius-card] border border-card-border bg-[oklch(0_0_0_/_3%)]"
+                  />
+                ))
+              ) : (uploads.data?.length ?? 0) === 0 ? (
+                <p className="rounded-[--radius-card] border border-dashed border-card-border py-6 text-center text-xs text-muted">
+                  {t("upload.emptyRecent")}
+                </p>
+              ) : (
+                uploads.data!.map((u) => <UploadRow key={u.id} record={u} />)
+              )}
             </div>
           </section>
         </div>
       </div>
     </>
   );
+}
+
+/** Poll /topics until a new topic appears or an existing topic gains words. */
+async function pollForImport(
+  before: Map<string, number>,
+  timeoutMs: number,
+): Promise<{ id: string; added: number } | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const topics = await apiFetch<RawTopic[]>("/topics").catch(() => []);
+    for (const tpc of topics) {
+      const prev = before.get(tpc.id);
+      if (prev === undefined && tpc.wordCount > 0) {
+        return { id: tpc.id, added: tpc.wordCount };
+      }
+      if (prev !== undefined && tpc.wordCount > prev) {
+        return { id: tpc.id, added: tpc.wordCount - prev };
+      }
+    }
+  }
+  return null;
 }
 
 function FormatIcon({
@@ -270,13 +296,13 @@ function FormatIcon({
 function SkeletonRow({ delay }: { delay: number }) {
   return (
     <div
-      className="flex animate-pulse items-center gap-3 rounded-xl border border-primary/20 bg-[oklch(1_0_0_/_3%)] p-3"
+      className="flex animate-pulse items-center gap-3 rounded-xl border border-primary/20 bg-[oklch(0_0_0_/_3%)] p-3"
       style={{ animationDelay: `${delay}s` }}
     >
       <div className="size-9 shrink-0 rounded-lg bg-primary/20" />
       <div className="flex-1 space-y-2">
-        <div className="h-3 w-1/3 rounded-full bg-[oklch(1_0_0_/_12%)]" />
-        <div className="h-2.5 w-2/3 rounded-full bg-[oklch(1_0_0_/_8%)]" />
+        <div className="h-3 w-1/3 rounded-full bg-[oklch(0_0_0_/_12%)]" />
+        <div className="h-2.5 w-2/3 rounded-full bg-[oklch(0_0_0_/_8%)]" />
       </div>
     </div>
   );

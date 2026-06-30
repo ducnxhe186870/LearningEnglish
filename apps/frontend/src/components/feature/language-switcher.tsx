@@ -19,7 +19,7 @@ export function LanguageSwitcher({
       role="group"
       aria-label="Language"
       className={cn(
-        "inline-flex items-center rounded-full border border-card-border bg-[oklch(1_0_0_/_4%)] p-0.5",
+        "inline-flex items-center rounded-full border border-card-border bg-[oklch(0_0_0_/_4%)] p-0.5",
         className,
       )}
     >

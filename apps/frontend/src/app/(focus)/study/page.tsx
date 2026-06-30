@@ -7,34 +7,42 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useT } from "@/i18n/client";
-import { studyDeck } from "@/lib/mock-data";
+import { recordReviewApi, useStudyDeck } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-/** SM-2 style self-grading — drives the next review interval server-side. */
 const RATINGS = [
-  { key: "1", labelKey: "study.hard", tone: "danger" as const },
-  { key: "2", labelKey: "study.good", tone: "brand" as const },
-  { key: "3", labelKey: "study.easy", tone: "accent" as const },
+  { key: 1 as const, labelKey: "study.hard", tone: "danger" as const },
+  { key: 2 as const, labelKey: "study.good", tone: "brand" as const },
+  { key: 3 as const, labelKey: "study.easy", tone: "accent" as const },
 ];
 
 export default function StudyPage() {
   const t = useT();
+  const { data: deck = [], isLoading } = useStudyDeck();
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
 
-  const card = studyDeck[index];
+  const card = deck[index];
 
-  const next = useCallback(() => {
+  const advance = useCallback(() => {
     setIndex((i) => {
-      if (i + 1 >= studyDeck.length) {
+      if (i + 1 >= deck.length) {
         setDone(true);
         return i;
       }
       setFlipped(false);
       return i + 1;
     });
-  }, []);
+  }, [deck.length]);
+
+  const rate = useCallback(
+    (rating: 1 | 2 | 3) => {
+      if (card) void recordReviewApi(card.id, rating).catch(() => undefined);
+      advance();
+    },
+    [card, advance],
+  );
 
   function restart() {
     setIndex(0);
@@ -43,15 +51,12 @@ export default function StudyPage() {
   }
 
   const speak = useCallback(() => {
-    if (!card || typeof window === "undefined" || !window.speechSynthesis)
-      return;
+    if (!card || typeof window === "undefined" || !window.speechSynthesis) return;
     const utter = new SpeechSynthesisUtterance(card.word);
     utter.lang = "en-US";
     window.speechSynthesis.speak(utter);
   }, [card]);
 
-  // Keyboard shortcuts: Space/Enter flips; 1/2/3 rate once flipped. Listener is
-  // re-bound to the current flip state and removed on cleanup.
   useEffect(() => {
     if (done) return;
     const onKey = (e: KeyboardEvent) => {
@@ -62,12 +67,41 @@ export default function StudyPage() {
       }
       if (flipped && (e.key === "1" || e.key === "2" || e.key === "3")) {
         e.preventDefault();
-        next();
+        rate(Number(e.key) as 1 | 2 | 3);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flipped, done, next]);
+  }, [flipped, done, rate]);
+
+  const exit = (
+    <Link
+      href="/dashboard"
+      aria-label={t("study.exit")}
+      className="grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
+    >
+      <X className="size-5" />
+    </Link>
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <div className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  if (deck.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+        <p className="max-w-xs text-sm text-muted">{t("dashboard.emptyTopics")}</p>
+        <Button asChild>
+          <Link href="/upload">{t("dashboard.uploadFile")}</Link>
+        </Button>
+      </div>
+    );
+  }
 
   if (done || !card) {
     return (
@@ -78,7 +112,7 @@ export default function StudyPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{t("study.complete")}</h1>
           <p className="text-sm text-muted">
-            {t("study.reviewed", { count: studyDeck.length })}
+            {t("study.reviewed", { count: deck.length })}
           </p>
         </div>
         <div className="flex w-full max-w-xs flex-col gap-3">
@@ -87,7 +121,7 @@ export default function StudyPage() {
             {t("study.studyAgain")}
           </Button>
           <Button asChild>
-            <Link href="/">{t("study.backToDashboard")}</Link>
+            <Link href="/dashboard">{t("study.backToDashboard")}</Link>
           </Button>
         </div>
       </div>
@@ -96,30 +130,21 @@ export default function StudyPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      {/* Header */}
       <header className="flex h-16 items-center justify-between px-5">
         <Logo size="sm" />
-        <Link
-          href="/"
-          aria-label={t("study.exit")}
-          className="grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
-        >
-          <X className="size-5" />
-        </Link>
+        {exit}
       </header>
 
-      {/* Progress */}
       <div className="space-y-2 px-5 pb-2">
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium text-muted">{t("study.coreSet")}</span>
           <span className="text-muted-foreground">
-            {t("study.cardOf", { n: index + 1, total: studyDeck.length })}
+            {t("study.cardOf", { n: index + 1, total: deck.length })}
           </span>
         </div>
-        <Progress value={((index + 1) / studyDeck.length) * 100} tone="brand" />
+        <Progress value={((index + 1) / deck.length) * 100} tone="brand" />
       </div>
 
-      {/* Flashcard */}
       <div className="flex flex-1 items-center justify-center px-5 py-6">
         <button
           type="button"
@@ -133,8 +158,7 @@ export default function StudyPage() {
               flipped && "rotate-y-180",
             )}
           >
-            {/* Front */}
-            <div className="backface-hidden glass absolute inset-0 flex flex-col items-center justify-center rounded-[2rem] p-8 text-center shadow-2xl shadow-primary/20">
+            <div className="backface-hidden glass card-shadow absolute inset-0 flex flex-col items-center justify-center rounded-[2rem] p-8 text-center">
               <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-light">
                 {card.partOfSpeech}
               </span>
@@ -146,8 +170,7 @@ export default function StudyPage() {
               </span>
             </div>
 
-            {/* Back */}
-            <div className="backface-hidden rotate-y-180 glass absolute inset-0 flex flex-col justify-center gap-4 rounded-[2rem] p-7 text-left shadow-2xl shadow-accent/20">
+            <div className="backface-hidden rotate-y-180 glass card-shadow absolute inset-0 flex flex-col justify-center gap-4 rounded-[2rem] p-7 text-left">
               <div className="flex items-center gap-3">
                 <h2 className="text-2xl font-bold">{card.word}</h2>
                 <span
@@ -164,7 +187,7 @@ export default function StudyPage() {
                     }
                   }}
                   aria-label={t("topic.pronounce", { word: card.word })}
-                  className="grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
+                  className="grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
                 >
                   <Volume2 className="size-4" />
                 </span>
@@ -173,7 +196,7 @@ export default function StudyPage() {
               <p className="text-sm leading-relaxed text-foreground/90">
                 {card.vietnameseMeaning}
               </p>
-              <p className="rounded-xl border-l-2 border-accent/60 bg-[oklch(1_0_0_/_4%)] px-3 py-2 text-sm italic text-muted">
+              <p className="rounded-xl border-l-2 border-accent/60 bg-[oklch(0_0_0_/_4%)] px-3 py-2 text-sm italic text-muted">
                 {card.exampleSentence}
               </p>
             </div>
@@ -181,7 +204,6 @@ export default function StudyPage() {
         </button>
       </div>
 
-      {/* Controls */}
       <div className="space-y-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {flipped ? (
           <>
@@ -190,7 +212,7 @@ export default function StudyPage() {
                 <button
                   key={r.key}
                   type="button"
-                  onClick={next}
+                  onClick={() => rate(r.key)}
                   className={cn(
                     "flex h-12 items-center justify-center gap-2 rounded-[--radius-field] border text-sm font-semibold transition-colors",
                     r.tone === "danger" &&
@@ -232,7 +254,7 @@ export default function StudyPage() {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-grid min-w-5 place-items-center rounded border border-card-border bg-[oklch(1_0_0_/_8%)] px-1 py-0.5 font-mono text-[10px] font-semibold text-muted">
+    <kbd className="inline-grid min-w-5 place-items-center rounded border border-card-border bg-[oklch(0_0_0_/_8%)] px-1 py-0.5 font-mono text-[10px] font-semibold text-muted">
       {children}
     </kbd>
   );

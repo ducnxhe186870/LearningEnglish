@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { useT } from "@/i18n/client";
-import { activityFeed } from "@/lib/mock-data";
+import { useActivity } from "@/lib/api";
 import type { ActivityItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -26,10 +26,9 @@ const ICONS: Record<ActivityItem["kind"], LucideIcon> = {
 export function NotificationsBell({ className }: { className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  // Local read-state — server would own this; first two start unread.
-  const [readIds, setReadIds] = useState<Set<string>>(
-    () => new Set(activityFeed.slice(2).map((a) => a.id)),
-  );
+  const { data: activityFeed = [] } = useActivity();
+  // Local read-state — server would own this; everything starts unread.
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const unreadCount = activityFeed.filter((a) => !readIds.has(a.id)).length;
 
   function markAllRead() {
@@ -43,7 +42,7 @@ export function NotificationsBell({ className }: { className?: string }) {
         aria-label={t("notifications.title")}
         onClick={() => setOpen(true)}
         className={cn(
-          "relative grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_6%)] hover:text-foreground",
+          "relative grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_6%)] hover:text-foreground",
           className,
         )}
       >
@@ -89,11 +88,11 @@ export function NotificationsBell({ className }: { className?: string }) {
                     setReadIds((prev) => new Set(prev).add(item.id))
                   }
                   className={cn(
-                    "flex w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-[oklch(1_0_0_/_4%)]",
+                    "flex w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-[oklch(0_0_0_/_4%)]",
                     unread && "bg-primary/[0.06]",
                   )}
                 >
-                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(1_0_0_/_8%)] text-primary-light">
+                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(0_0_0_/_8%)] text-primary-light">
                     <Icon className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">

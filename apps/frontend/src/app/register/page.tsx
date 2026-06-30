@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { GoogleIcon } from "@/components/brand/google-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
+import { API_BASE } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
 export default function RegisterPage() {
@@ -20,22 +20,36 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const mismatch = confirm.length > 0 && confirm !== password;
 
-  function submit(e?: FormEvent) {
+  async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (mismatch) return;
+    setError(null);
     setSubmitting(true);
-    // Mock sign-up — wire to the Auth service via the gateway later.
-    login({ name: name || "New learner", email });
-    router.push("/");
-  }
-
-  function signUpWithGoogle() {
-    setSubmitting(true);
-    login({ name: name || "New learner", email: email || "you@example.com" });
-    router.push("/");
+    try {
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, fullName: name || "New learner" }),
+      });
+      if (!res.ok) throw new Error("failed");
+      const data = (await res.json()) as {
+        user: { fullName: string; email: string };
+        accessToken: string;
+        refreshToken: string;
+      };
+      login(
+        { name: data.user.fullName, email: data.user.email },
+        { accessToken: data.accessToken, refreshToken: data.refreshToken },
+      );
+      router.push("/dashboard");
+    } catch {
+      setError(t("auth.register.failed"));
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -43,23 +57,6 @@ export default function RegisterPage() {
       title={t("auth.register.title")}
       subtitle={t("auth.register.subtitle")}
     >
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full"
-        onClick={signUpWithGoogle}
-      >
-        <GoogleIcon className="size-5" />
-        {t("auth.continueWithGoogle")}
-      </Button>
-
-      <div className="my-6 flex items-center gap-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-        <span className="h-px flex-1 bg-card-border" />
-        {t("auth.orEmail")}
-        <span className="h-px flex-1 bg-card-border" />
-      </div>
-
       <form className="space-y-4" onSubmit={submit}>
         <Input
           type="text"
@@ -86,6 +83,7 @@ export default function RegisterPage() {
           icon={<Lock />}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          minLength={8}
           required
         />
         <div className="space-y-1.5">
@@ -106,6 +104,12 @@ export default function RegisterPage() {
             </p>
           ) : null}
         </div>
+
+        {error ? (
+          <p className="rounded-[--radius-field] border border-danger/30 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
+            {error}
+          </p>
+        ) : null}
 
         <Button
           type="submit"

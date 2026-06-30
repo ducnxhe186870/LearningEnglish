@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { Controller, Delete, Get, Patch, Post, Req, Res } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import type { AppConfig } from "../config/configuration";
@@ -29,6 +29,11 @@ export class LearningProxyController {
     return this.proxy.forward(req, res, this.base());
   }
 
+  @Get("stats")
+  getStats(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
   @Get("topics/:id/vocabularies")
   listVocabularies(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.proxy.forward(req, res, this.base());
@@ -36,6 +41,26 @@ export class LearningProxyController {
 
   @Get("vocabularies/:id/flashcard")
   getFlashcard(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Patch("vocabularies/:id")
+  updateVocabulary(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Delete("vocabularies/:id")
+  deleteVocabulary(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Post("reviews")
+  recordReview(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Post("quizzes")
+  recordQuiz(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.proxy.forward(req, res, this.base());
   }
 }

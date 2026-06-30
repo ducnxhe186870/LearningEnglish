@@ -16,7 +16,7 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { href: "/", labelKey: "nav.learn", icon: Sparkles },
+  { href: "/dashboard", labelKey: "nav.learn", icon: Sparkles },
   { href: "/vocab", labelKey: "nav.vocab", icon: Library, match: ["/vocab", "/upload"] },
   { href: "/study", labelKey: "nav.flash", icon: Layers },
   { href: "/profile", labelKey: "nav.profile", icon: User },
@@ -31,8 +31,8 @@ export function BottomNav() {
       <ul className="mx-auto flex max-w-md items-stretch justify-around px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
         {TABS.map((tab) => {
           const active =
-            tab.href === "/"
-              ? pathname === "/"
+            tab.href === "/dashboard"
+              ? pathname === "/dashboard"
               : (tab.match ?? [tab.href]).some((p) => pathname.startsWith(p));
           const Icon = tab.icon;
           return (

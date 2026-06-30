@@ -1,13 +1,7 @@
 "use client";
 
-import { MoreVertical } from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type LucideIcon,
-  type ReactNode,
-} from "react";
+import { MoreVertical, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export interface ActionMenuItem {
@@ -70,7 +64,7 @@ export function ActionMenu({
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
+        className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
       >
         {trigger ?? <MoreVertical className="size-4" />}
       </button>
@@ -79,7 +73,7 @@ export function ActionMenu({
         <div
           role="menu"
           className={cn(
-            "glass absolute top-full z-30 mt-1 min-w-44 overflow-hidden rounded-xl p-1 shadow-2xl shadow-black/40",
+            "glass card-shadow absolute top-full z-30 mt-1 min-w-44 overflow-hidden rounded-xl p-1",
             align === "end" ? "right-0" : "left-0",
           )}
         >
@@ -100,7 +94,7 @@ export function ActionMenu({
                   "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
                   item.destructive
                     ? "text-danger hover:bg-danger/10"
-                    : "text-foreground hover:bg-[oklch(1_0_0_/_8%)]",
+                    : "text-foreground hover:bg-[oklch(0_0_0_/_8%)]",
                 )}
               >
                 {Icon ? <Icon className="size-4 shrink-0" /> : null}

@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
+import { API_BASE } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
   const t = useT();
@@ -14,10 +15,19 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  function submit(e?: FormEvent) {
+  async function submit(e?: FormEvent) {
     e?.preventDefault();
     setSubmitting(true);
-    // Mock — POST to the Auth service to send a reset link later.
+    try {
+      // Always 200 (the server never reveals whether the email exists).
+      await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+    } catch {
+      // Network errors still show the same confirmation (no info leak).
+    }
     setSent(true);
     setSubmitting(false);
   }

@@ -9,18 +9,18 @@ export function AmbientBackground() {
       aria-hidden
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
     >
-      {/* Drifting aurora orbs */}
-      <div className="animate-aurora absolute -left-24 -top-32 size-[28rem] rounded-full bg-primary/25 blur-[110px]" />
-      <div className="animate-aurora absolute -right-24 top-1/4 size-[26rem] rounded-full bg-accent/20 blur-[110px] [animation-delay:-8s]" />
-      <div className="animate-aurora absolute bottom-0 left-1/3 size-[24rem] rounded-full bg-primary-light/20 blur-[100px] [animation-delay:-16s]" />
-      <div className="animate-float absolute right-1/4 top-2/3 size-64 rounded-full bg-[oklch(0.6_0.2_320_/_18%)] blur-[90px] [animation-delay:-5s]" />
+      {/* Drifting aurora orbs — soft tinted light on the near-white canvas */}
+      <div className="animate-aurora absolute -left-24 -top-32 size-[28rem] rounded-full bg-primary/15 blur-[120px]" />
+      <div className="animate-aurora absolute -right-24 top-1/4 size-[26rem] rounded-full bg-accent/12 blur-[120px] [animation-delay:-8s]" />
+      <div className="animate-aurora absolute bottom-0 left-1/3 size-[24rem] rounded-full bg-[oklch(0.7_0.18_300_/_12%)] blur-[110px] [animation-delay:-16s]" />
+      <div className="animate-float absolute right-1/4 top-2/3 size-64 rounded-full bg-[oklch(0.7_0.16_230_/_12%)] blur-[100px] [animation-delay:-5s]" />
 
       {/* Faint grid */}
       <div
-        className="absolute inset-0 opacity-[0.04]"
+        className="absolute inset-0 opacity-[0.5]"
         style={{
           backgroundImage:
-            "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+            "linear-gradient(to right, oklch(0 0 0 / 4%) 1px, transparent 1px), linear-gradient(to bottom, oklch(0 0 0 / 4%) 1px, transparent 1px)",
           backgroundSize: "56px 56px",
           maskImage:
             "radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%)",

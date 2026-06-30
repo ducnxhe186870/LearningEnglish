@@ -5,6 +5,16 @@ export interface AuthConfig {
     refreshSecret: string;
     accessTtl: number;
     refreshTtl: number;
+    resetSecret: string;
+    resetTtl: number;
+  };
+  webUrl: string;
+  smtp: {
+    host: string;
+    port: number;
+    user: string;
+    pass: string;
+    from: string;
   };
 }
 
@@ -20,6 +30,19 @@ export const configuration = (): AuthConfig => ({
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? "",
     accessTtl: num(process.env.JWT_ACCESS_TTL, 900),
     refreshTtl: num(process.env.JWT_REFRESH_TTL, 604_800),
+    // Dedicated secret for password-reset tokens; falls back to the access secret.
+    resetSecret:
+      process.env.JWT_RESET_SECRET ?? process.env.JWT_ACCESS_SECRET ?? "",
+    resetTtl: num(process.env.JWT_RESET_TTL, 1_800), // 30 minutes
+  },
+  // Where the reset link points (the frontend). Defaults to local dev port.
+  webUrl: process.env.APP_WEB_URL ?? "http://localhost:3009",
+  smtp: {
+    host: process.env.SMTP_HOST ?? "smtp.gmail.com",
+    port: num(process.env.SMTP_PORT, 465),
+    user: process.env.SMTP_USER ?? "",
+    pass: process.env.SMTP_PASS ?? "",
+    from: process.env.SMTP_FROM ?? process.env.SMTP_USER ?? "",
   },
 });
 

@@ -34,7 +34,14 @@
       "Bash(xargs grep -l \"HttpModule\\\\|HttpService\\\\|Proxy\\\\|proxy\")",
       "Bash(pnpm --filter @duancanhan/database exec prisma migrate status)",
       "Bash(xargs cat)",
-      "Bash(pnpm --filter @duancanhan/database run db:deploy)"
+      "Bash(pnpm --filter @duancanhan/database run db:deploy)",
+      "Skill(run)",
+      "Skill(run:*)",
+      "PowerShell($dd = \"$env:ProgramFiles\\\\Docker\\\\Docker\\\\Docker Desktop.exe\"; if \\(Test-Path $dd\\) { Start-Process $dd; \"started\" } else { \"not found at $dd\" })",
+      "Bash(pnpm dev *)",
+      "Bash(echo \"exit:$?\")",
+      "Bash(curl -s -o /dev/null -w \"gateway=%{http_code}\\\\n\" http://localhost:4010/api/health)",
+      "Bash(node backend-test.mjs)"
     ]
   }
 }

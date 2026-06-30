@@ -7,7 +7,7 @@ export const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
     <div
       ref={ref}
       className={cn(
-        "glass rounded-[--radius-card] p-5 shadow-xl shadow-black/20",
+        "glass card-shadow rounded-[--radius-card] p-5",
         className,
       )}
       {...props}

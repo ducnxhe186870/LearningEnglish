@@ -1,12 +1,18 @@
-import { Controller, Post, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { CurrentUser, type JwtPayload, JwtAccessGuard } from "../auth/jwt-access.guard";
-import { UploadService, type UploadResult } from "./upload.service";
+import { type UploadRecordView, UploadService, type UploadResult } from "./upload.service";
 
 @Controller("uploads")
 @UseGuards(JwtAccessGuard)
 export class UploadController {
   constructor(private readonly uploads: UploadService) {}
+
+  /** Recent uploads for the current user (with derived status + word count). */
+  @Get()
+  list(@CurrentUser() user: JwtPayload): Promise<UploadRecordView[]> {
+    return this.uploads.listUploads(user.sub);
+  }
 
   /**
    * Streaming multipart upload. The raw request stream is handed to the service

@@ -45,6 +45,6 @@ const POS_ABBR: Record<PartOfSpeech, string> = {
 /** Part-of-speech badge. */
 export function PosBadge({ pos }: { pos: PartOfSpeech }) {
   return (
-    <Badge className="bg-[oklch(1_0_0_/_8%)] text-muted">{POS_ABBR[pos]}</Badge>
+    <Badge className="bg-[oklch(0_0_0_/_8%)] text-muted">{POS_ABBR[pos]}</Badge>
   );
 }

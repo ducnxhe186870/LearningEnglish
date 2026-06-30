@@ -19,7 +19,7 @@ export function TopicCard({ topic }: { topic: Topic }) {
             icon={topic.icon}
             className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"
           />
-          <span className="rounded-full bg-[oklch(1_0_0_/_8%)] px-2.5 py-1 text-[11px] font-semibold text-muted">
+          <span className="rounded-full bg-[oklch(0_0_0_/_8%)] px-2.5 py-1 text-[11px] font-semibold text-muted">
             {t("topic.words", { count: topic.wordCount })}
           </span>
         </div>

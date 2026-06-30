@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AuthGuard } from "@/components/auth/auth-guard";
 import { AmbientBackground } from "@/components/layout/ambient-bg";
 
 /**
@@ -7,9 +8,11 @@ import { AmbientBackground } from "@/components/layout/ambient-bg";
  */
 export default function FocusLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background lg:max-w-3xl">
-      <AmbientBackground />
-      {children}
-    </div>
+    <AuthGuard>
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background lg:max-w-3xl">
+        <AmbientBackground />
+        {children}
+      </div>
+    </AuthGuard>
   );
 }

@@ -21,7 +21,7 @@ export function Switch({ checked, onCheckedChange, label, id }: SwitchProps) {
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-        checked ? "bg-brand-gradient" : "bg-[oklch(1_0_0_/_12%)]",
+        checked ? "bg-brand-gradient" : "bg-[oklch(0_0_0_/_12%)]",
       )}
     >
       <span

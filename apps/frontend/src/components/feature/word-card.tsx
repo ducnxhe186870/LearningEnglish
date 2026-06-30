@@ -35,7 +35,7 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
             type="button"
             onClick={speak}
             aria-label={t("topic.pronounce", { word: word.word })}
-            className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground"
+            className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
           >
             <Volume2 className="size-4" />
           </button>
@@ -77,7 +77,7 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
         {word.vietnameseMeaning}
       </p>
 
-      <p className="rounded-xl border-l-2 border-primary/50 bg-[oklch(1_0_0_/_4%)] px-3 py-2 text-sm italic text-muted">
+      <p className="rounded-xl border-l-2 border-primary/50 bg-[oklch(0_0_0_/_4%)] px-3 py-2 text-sm italic text-muted">
         {word.exampleSentence}
       </p>
     </Card>

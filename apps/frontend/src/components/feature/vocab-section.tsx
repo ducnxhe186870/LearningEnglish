@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2, Volume2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { WordCard } from "@/components/feature/word-card";
@@ -9,6 +10,11 @@ import { CefrBadge, PosBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useT } from "@/i18n/client";
+import {
+  deleteVocabularyApi,
+  queryKeys,
+  updateVocabularyApi,
+} from "@/lib/api";
 import type { VocabularyCard } from "@/lib/types";
 
 /** Speak a word using the browser's speech synthesis (no-op if unavailable). */
@@ -24,18 +30,45 @@ function speak(word: string) {
  * stacked cards on mobile; both expose an edit/delete action menu per word.
  * Edits and deletes mutate local state (the Learning service would persist them).
  */
-export function VocabSection({ initialWords }: { initialWords: VocabularyCard[] }) {
+export function VocabSection({
+  topicId,
+  initialWords,
+}: {
+  topicId?: string;
+  initialWords: VocabularyCard[];
+}) {
   const t = useT();
+  const qc = useQueryClient();
   const [words, setWords] = useState(initialWords);
   const [editing, setEditing] = useState<VocabularyCard | null>(null);
 
+  function invalidate() {
+    void qc.invalidateQueries({ queryKey: queryKeys.topics });
+    void qc.invalidateQueries({ queryKey: queryKeys.stats });
+    void qc.invalidateQueries({ queryKey: queryKeys.studyDeck });
+    if (topicId) void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
+  }
+
   function remove(word: VocabularyCard) {
-    setWords((prev) => prev.filter((w) => w.id !== word.id));
+    const prev = words;
+    setWords((w) => w.filter((x) => x.id !== word.id)); // optimistic
+    deleteVocabularyApi(word.id)
+      .then(invalidate)
+      .catch(() => setWords(prev)); // revert on failure
   }
 
   function save(updated: VocabularyCard) {
-    setWords((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+    const prev = words;
+    setWords((w) => w.map((x) => (x.id === updated.id ? updated : x))); // optimistic
     setEditing(null);
+    updateVocabularyApi(updated.id, {
+      word: updated.word,
+      ipa: updated.ipa,
+      vietnameseMeaning: updated.vietnameseMeaning,
+      exampleSentence: updated.exampleSentence,
+    })
+      .then(invalidate)
+      .catch(() => setWords(prev));
   }
 
   if (words.length === 0) {
@@ -78,7 +111,7 @@ export function VocabSection({ initialWords }: { initialWords: VocabularyCard[] 
               {words.map((word) => (
                 <tr
                   key={word.id}
-                  className="group border-b border-card-border/60 align-top transition-colors last:border-0 hover:bg-[oklch(1_0_0_/_4%)]"
+                  className="group border-b border-card-border/60 align-top transition-colors last:border-0 hover:bg-[oklch(0_0_0_/_4%)]"
                 >
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-2">
@@ -87,7 +120,7 @@ export function VocabSection({ initialWords }: { initialWords: VocabularyCard[] 
                         type="button"
                         onClick={() => speak(word.word)}
                         aria-label={t("topic.pronounce", { word: word.word })}
-                        className="grid size-7 place-items-center rounded-full text-muted opacity-0 transition-all hover:bg-[oklch(1_0_0_/_8%)] hover:text-foreground group-hover:opacity-100"
+                        className="grid size-7 place-items-center rounded-full text-muted opacity-0 transition-all hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground group-hover:opacity-100"
                       >
                         <Volume2 className="size-3.5" />
                       </button>
@@ -204,7 +237,7 @@ function EditForm({
             setForm({ ...form, vietnameseMeaning: e.target.value })
           }
           rows={3}
-          className="w-full rounded-[--radius-field] border border-card-border bg-[oklch(1_0_0_/_4%)] px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary/60 focus:bg-[oklch(1_0_0_/_6%)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="w-full rounded-[--radius-field] border border-card-border bg-[oklch(0_0_0_/_4%)] px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary/60 focus:bg-[oklch(0_0_0_/_6%)] focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
       </Field>
       <Field label={t("topic.fieldExample")}>
@@ -214,7 +247,7 @@ function EditForm({
             setForm({ ...form, exampleSentence: e.target.value })
           }
           rows={3}
-          className="w-full rounded-[--radius-field] border border-card-border bg-[oklch(1_0_0_/_4%)] px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary/60 focus:bg-[oklch(1_0_0_/_6%)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="w-full rounded-[--radius-field] border border-card-border bg-[oklch(0_0_0_/_4%)] px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary/60 focus:bg-[oklch(0_0_0_/_6%)] focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
       </Field>
       <div className="flex gap-2 pt-2">

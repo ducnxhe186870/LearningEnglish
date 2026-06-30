@@ -4,6 +4,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { AuthController } from "./auth/auth.controller";
 import { AuthService } from "./auth/auth.service";
 import { JwtAccessGuard } from "./auth/jwt-access.guard";
+import { MailService } from "./auth/mail.service";
 import { configuration, validateAuthEnv } from "./config/configuration";
 
 @Module({
@@ -18,6 +19,6 @@ import { configuration, validateAuthEnv } from "./config/configuration";
     JwtModule.register({}),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAccessGuard],
+  providers: [AuthService, JwtAccessGuard, MailService],
 })
 export class AppModule {}

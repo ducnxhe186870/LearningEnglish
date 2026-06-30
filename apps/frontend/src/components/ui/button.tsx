@@ -13,8 +13,8 @@ const buttonVariants = cva(
         accent:
           "bg-accent-gradient text-accent-foreground shadow-lg shadow-accent/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-accent/40 hover:brightness-110",
         outline:
-          "glass text-foreground hover:-translate-y-0.5 hover:border-primary/30 hover:bg-[oklch(1_0_0_/_8%)]",
-        ghost: "text-muted hover:text-foreground hover:bg-[oklch(1_0_0_/_6%)]",
+          "glass text-foreground hover:-translate-y-0.5 hover:border-primary/30 hover:bg-[oklch(0_0_0_/_8%)]",
+        ghost: "text-muted hover:text-foreground hover:bg-[oklch(0_0_0_/_6%)]",
         danger:
           "bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25",
       },

@@ -14,10 +14,10 @@ export function AuthMarketing() {
 
   return (
     <aside className="relative hidden overflow-hidden bg-surface lg:flex lg:flex-col lg:justify-between">
-      {/* Vibrant gradient field */}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary-strong/40 via-primary/15 to-accent/20" />
-      <div className="animate-float absolute -right-20 top-10 size-72 rounded-full bg-primary/30 blur-[100px]" />
-      <div className="animate-float absolute bottom-0 left-0 size-72 rounded-full bg-accent/25 blur-[100px] [animation-delay:-6s]" />
+      {/* Soft tinted gradient field */}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/12 via-primary/5 to-accent/10" />
+      <div className="animate-float absolute -right-20 top-10 size-72 rounded-full bg-primary/15 blur-[110px]" />
+      <div className="animate-float absolute bottom-0 left-0 size-72 rounded-full bg-accent/12 blur-[110px] [animation-delay:-6s]" />
 
       <div className="flex items-center gap-2 px-12 pt-12 text-sm font-semibold text-primary-light">
         <Sparkles className="size-4" />
@@ -38,7 +38,7 @@ export function AuthMarketing() {
         <ul className="mt-10 space-y-5">
           {features.map((f) => (
             <li key={f.title} className="flex gap-4">
-              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[oklch(1_0_0_/_8%)] text-primary-light backdrop-blur-sm">
+              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[oklch(0_0_0_/_8%)] text-primary-light backdrop-blur-sm">
                 <f.icon className="size-5" />
               </div>
               <div>
