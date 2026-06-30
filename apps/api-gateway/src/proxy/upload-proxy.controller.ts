@@ -33,4 +33,14 @@ export class UploadProxyController {
       this.config.getOrThrow<AppConfig["services"]>("services").upload,
     );
   }
+
+  // Streams the raw uploaded file (e.g. an image) back to the owner.
+  @Get(":id/file")
+  file(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(
+      req,
+      res,
+      this.config.getOrThrow<AppConfig["services"]>("services").upload,
+    );
+  }
 }

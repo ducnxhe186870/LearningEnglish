@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, PayloadTooLargeException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  PayloadTooLargeException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { EVENTS } from "@duancanhan/contracts";
 import { prisma } from "@duancanhan/database";
@@ -10,7 +16,7 @@ import type { Request } from "express";
 import type { UploadConfig } from "../config/configuration";
 import { EventPublisher } from "../events/event-publisher.service";
 import { ExtractionService } from "../extraction/extraction.service";
-import { StorageService } from "../storage/storage.service";
+import { type StoredObject, StorageService } from "../storage/storage.service";
 import { detectFileType, isDocument } from "./file-type.util";
 
 export interface UploadResult {
@@ -172,6 +178,15 @@ export class UploadService {
 
       req.pipe(busboy);
     });
+  }
+
+  /** Stream a stored file back to its owner (used to display an uploaded image). */
+  async getFileObject(userId: string, fileId: string): Promise<StoredObject> {
+    const file = await prisma.uploadedFile.findUnique({ where: { id: fileId } });
+    if (!file || file.userId !== userId) {
+      throw new NotFoundException("File not found");
+    }
+    return this.storage.getObject(file.fileUrl);
   }
 
   /** List the user's uploads with a derived status and extracted-word count. */

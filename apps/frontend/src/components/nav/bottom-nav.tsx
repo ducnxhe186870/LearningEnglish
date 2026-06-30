@@ -1,6 +1,13 @@
 "use client";
 
-import { Sparkles, Library, Layers, User, type LucideIcon } from "lucide-react";
+import {
+  Sparkles,
+  Library,
+  Layers,
+  Heart,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Route } from "next";
@@ -19,6 +26,7 @@ const TABS: Tab[] = [
   { href: "/dashboard", labelKey: "nav.learn", icon: Sparkles },
   { href: "/vocab", labelKey: "nav.vocab", icon: Library, match: ["/vocab", "/upload"] },
   { href: "/study", labelKey: "nav.flash", icon: Layers },
+  { href: "/favorites", labelKey: "nav.favorites", icon: Heart },
   { href: "/profile", labelKey: "nav.profile", icon: User },
 ];
 

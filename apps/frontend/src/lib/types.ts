@@ -15,6 +15,7 @@ export type { CefrLevel, PartOfSpeech, ProcessingStatus, VocabularyItem };
 /** A vocabulary item enriched with the per-user learning state the UI shows. */
 export interface VocabularyCard extends VocabularyItem {
   id: string;
+  isFavorite: boolean;
 }
 
 /** A topic groups the vocabulary extracted from one or more documents. */
@@ -45,10 +46,22 @@ export interface UploadRecord {
 /** Mirror of {@link ProcessingStatus} narrowed to the states the UI renders. */
 export type ProcessingStatusLite = "processing" | "done" | "failed";
 
-/** A single quiz question (fill-in-the-blank, matching the design). */
+/** The exercise formats the quiz can present. */
+export type QuizKind =
+  | "fill-blank" // sentence with a gap; pick the missing word
+  | "word-to-meaning" // shown a word; pick its Vietnamese meaning
+  | "meaning-to-word" // shown a meaning; pick the matching word
+  | "listening" // hear a word (TTS); pick what was said
+  | "spelling"; // hear/see the meaning; type the word
+
+/** A single quiz question. `kind` defaults to fill-blank when absent. */
 export interface QuizQuestion {
   id: string;
+  kind?: QuizKind;
   prompt: string;
+  /** Word to pronounce for listening questions. */
+  audioWord?: string;
+  /** The canonical correct answer text (used by typed/spelling questions). */
   blankAnswer: string;
   options: { id: string; label: string }[];
   correctOptionId: string;

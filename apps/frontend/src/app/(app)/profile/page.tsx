@@ -13,14 +13,22 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AchievementsCard } from "@/components/feature/achievements-card";
 import { LanguageSwitcher } from "@/components/feature/language-switcher";
 import { TopBar } from "@/components/nav/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/i18n/client";
-import { updateProfileApi, useActivity } from "@/lib/api";
+import {
+  queryKeys,
+  updatePreferencesApi,
+  updateProfileApi,
+  useActivity,
+  useStats,
+} from "@/lib/api";
 import type { ActivityItem } from "@/lib/types";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -69,6 +77,8 @@ export default function ProfilePage() {
   const t = useT();
   const { user, updateUser, logout } = useAuthStore();
   const activity = useActivity();
+  const stats = useStats();
+  const qc = useQueryClient();
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -78,6 +88,8 @@ export default function ProfilePage() {
     user?.avatarUrl ?? null,
   );
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Zustand's persisted state rehydrates from localStorage AFTER the first
@@ -93,24 +105,47 @@ export default function ProfilePage() {
     }
   }, [user]);
 
+  // Seed the daily goal from the server once stats arrive.
+  const goalSeeded = useRef(false);
+  useEffect(() => {
+    if (stats.data && !goalSeeded.current) {
+      goalSeeded.current = true;
+      setDailyGoal(stats.data.dailyGoal);
+    }
+  }, [stats.data]);
+
   function signOut() {
     logout();
     router.push("/login");
   }
 
-  function saveProfile() {
-    // Persist the display name to the Auth service; mirror into the local store.
-    void updateProfileApi(name).catch(() => undefined);
-    updateUser({ name, email, avatarUrl });
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2000);
+  async function saveProfile() {
+    // Persist display name + avatar to the Auth service (DB), then mirror into
+    // the local store — only on a real success. Email is read-only (it's the
+    // login identity), so it's never sent.
+    setSaving(true);
+    setSaveError(false);
+    try {
+      const [me] = await Promise.all([
+        updateProfileApi({ fullName: name, avatarUrl }),
+        updatePreferencesApi(dailyGoal),
+      ]);
+      updateUser({ name: me.fullName, avatarUrl: me.avatarUrl });
+      void qc.invalidateQueries({ queryKey: queryKeys.stats });
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function pickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Downscale to a small data URL so it persists (survives reload) without
-    // parking a heavy payload in the store.
+    // Downscale to a small data URL. Stored locally for instant preview; it's
+    // persisted to the server when the user presses Save.
     const dataUrl = await downscaleImage(file, 256);
     setAvatarUrl(dataUrl);
     updateUser({ avatarUrl: dataUrl });
@@ -181,12 +216,23 @@ export default function ProfilePage() {
             <Input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly
+              disabled
+              className="cursor-not-allowed opacity-70"
             />
           </Field>
-          <Button className="w-full" onClick={saveProfile}>
-            {saved ? t("settings.saved") : t("settings.save")}
+          <Button className="w-full" onClick={saveProfile} disabled={saving}>
+            {saving
+              ? t("settings.saving")
+              : saved
+                ? t("settings.saved")
+                : t("settings.save")}
           </Button>
+          {saveError ? (
+            <p className="rounded-[--radius-field] border border-danger/30 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
+              {t("settings.saveError")}
+            </p>
+          ) : null}
         </Card>
 
         {/* Learning preferences */}
@@ -232,6 +278,9 @@ export default function ProfilePage() {
             <LanguageSwitcher showLabels />
           </div>
         </Card>
+
+        {/* Achievements */}
+        <AchievementsCard />
 
         {/* Activity */}
         <Card className="space-y-1">

@@ -3,11 +3,18 @@ import { ConfigService } from "@nestjs/config";
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import type { Readable } from "node:stream";
+
+export interface StoredObject {
+  body: Readable;
+  contentType: string;
+  contentLength?: number;
+}
 import type { S3Config } from "../config/configuration";
 
 @Injectable()
@@ -51,6 +58,16 @@ export class StorageService implements OnModuleInit {
       client: this.client,
       params: { Bucket: this.bucket, Key: key, Body: body, ContentType: contentType },
     });
+  }
+
+  /** Stream an object back out of storage (used to show an uploaded image). */
+  async getObject(key: string): Promise<StoredObject> {
+    const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    return {
+      body: res.Body as Readable,
+      contentType: res.ContentType ?? "application/octet-stream",
+      contentLength: res.ContentLength,
+    };
   }
 
   /** Best-effort delete (idempotent on S3/MinIO) — used to guarantee no partial object lingers. */

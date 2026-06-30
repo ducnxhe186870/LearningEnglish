@@ -20,7 +20,14 @@ interface ProcessContext {
 
 interface CachedAnalysis {
   items: VocabularyItem[];
+  version?: number;
 }
+
+/**
+ * Bump when the extraction prompt / box rules change so previously-cached
+ * analyses are treated as stale and re-run on the next upload of that content.
+ */
+const EXTRACTION_VERSION = 2;
 
 @Injectable()
 export class AiService {
@@ -54,20 +61,46 @@ export class AiService {
     const cached = await prisma.analysisResult.findFirst({
       where: { contentHash: ctx.contentHash, status: "done" },
     });
-    const cachedItems = cached
-      ? ((cached.rawGeminiResponse as unknown as CachedAnalysis).items ?? [])
-      : [];
+    const cachedRaw = cached
+      ? (cached.rawGeminiResponse as unknown as CachedAnalysis)
+      : null;
+    const cachedItems = cachedRaw?.items ?? [];
 
-    // Only trust a non-empty cached result; re-run AI for empty ones so a
-    // previously-failed extraction isn't pinned forever.
-    if (cached && cachedItems.length > 0) {
+    // Reuse a cached result only when it is non-empty AND produced by the current
+    // extraction version — so a prompt/box-rule change (version bump) forces a
+    // fresh run on the next upload of that content, replacing stale boxes.
+    const useCache =
+      cached && cachedItems.length > 0 && cachedRaw?.version === EXTRACTION_VERSION;
+    if (useCache) {
       items = cachedItems;
       raw = cached.rawGeminiResponse;
       this.logger.log(`[${ctx.requestId}] cache HIT for ${ctx.contentHash.slice(0, 12)} — skip AI`);
     } else {
-      const result = await this.extractor.extract(input);
+      let result: { items: VocabularyItem[]; raw: unknown };
+      try {
+        result = await this.extractor.extract(input);
+      } catch (err) {
+        // Surface the failure: mark the analysis 'failed' so the UI stops showing
+        // a perpetual "processing" / silent 0-words state, then rethrow to log.
+        this.logger.error(`[${ctx.requestId}] extraction FAILED: ${String(err)}`);
+        await prisma.analysisResult.upsert({
+          where: { fileId: ctx.fileId },
+          create: {
+            fileId: ctx.fileId,
+            contentHash: ctx.contentHash,
+            rawGeminiResponse: { error: String(err) },
+            status: "failed",
+          },
+          update: {
+            contentHash: ctx.contentHash,
+            rawGeminiResponse: { error: String(err) },
+            status: "failed",
+          },
+        });
+        throw err;
+      }
       items = this.dedupe(result.items);
-      raw = { items, source: result.raw };
+      raw = { items, source: result.raw, version: EXTRACTION_VERSION };
       this.logger.log(`[${ctx.requestId}] extracted ${String(items.length)} items (cache miss)`);
     }
 

@@ -1,20 +1,27 @@
 "use client";
 
-import { Pencil, Trash2, Volume2 } from "lucide-react";
+import { Heart, Lightbulb, Pencil, Trash2, Volume2 } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { CefrBadge, PosBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/i18n/client";
+import { cn } from "@/lib/utils";
 import type { VocabularyCard } from "@/lib/types";
 
 interface WordCardProps {
   word: VocabularyCard;
   onEdit?: (word: VocabularyCard) => void;
   onDelete?: (word: VocabularyCard) => void;
+  onToggleFavorite?: (word: VocabularyCard) => void;
 }
 
 /** Detailed vocabulary entry: word, IPA, POS, CEFR, meaning, and example. */
-export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
+export function WordCard({
+  word,
+  onEdit,
+  onDelete,
+  onToggleFavorite,
+}: WordCardProps) {
   const t = useT();
   function speak() {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
@@ -39,6 +46,27 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
           >
             <Volume2 className="size-4" />
           </button>
+          {onToggleFavorite ? (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(word)}
+              aria-pressed={word.isFavorite}
+              aria-label={t(
+                word.isFavorite ? "topic.unfavorite" : "topic.favorite",
+                { word: word.word },
+              )}
+              className={cn(
+                "grid size-8 place-items-center rounded-full transition-colors hover:bg-[oklch(0_0_0_/_8%)]",
+                word.isFavorite
+                  ? "text-danger"
+                  : "text-muted hover:text-foreground",
+              )}
+            >
+              <Heart
+                className={cn("size-4", word.isFavorite && "fill-current")}
+              />
+            </button>
+          ) : null}
           {onEdit || onDelete ? (
             <ActionMenu
               label={`Actions for ${word.word}`}
@@ -80,6 +108,15 @@ export function WordCard({ word, onEdit, onDelete }: WordCardProps) {
       <p className="rounded-xl border-l-2 border-primary/50 bg-[oklch(0_0_0_/_4%)] px-3 py-2 text-sm italic text-muted">
         {word.exampleSentence}
       </p>
+
+      {word.grammarTip ? (
+        <div className="flex gap-2 rounded-xl border border-accent/25 bg-accent/5 px-3 py-2">
+          <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-accent" />
+          <p className="text-xs leading-relaxed text-foreground/80">
+            {word.grammarTip}
+          </p>
+        </div>
+      ) : null}
     </Card>
   );
 }

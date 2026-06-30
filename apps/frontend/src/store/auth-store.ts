@@ -11,6 +11,7 @@ interface AuthUser {
   email: string;
   /** Small (downscaled) data-URL avatar. Kept tiny so the persisted blob stays light. */
   avatarUrl?: string | null;
+  emailVerified?: boolean;
 }
 
 interface AuthTokens {

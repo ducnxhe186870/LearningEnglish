@@ -48,6 +48,32 @@ export class AuthProxyController {
     return this.proxy.forward(req, res, this.base());
   }
 
+  @Public()
+  @Post("verify-email")
+  verifyEmail(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  // Google OAuth entry point — redirects to Google's consent screen.
+  @Public()
+  @Get("google")
+  google(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  // Google OAuth callback — Google redirects here; we hand off to the Auth service.
+  @Public()
+  @Get("google/callback")
+  googleCallback(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  // Protected: resends for the signed-in user (guarded before forwarding).
+  @Post("resend-verification")
+  resendVerification(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
   // Protected by the global JwtAuthGuard before forwarding.
   @Get("me")
   me(@Req() req: Request, @Res() res: Response): Promise<void> {

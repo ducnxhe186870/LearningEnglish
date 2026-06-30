@@ -10,6 +10,8 @@ export interface AppConfig {
     auth: string;
     upload: string;
     learning: string;
+    quiz: string;
+    notification: string;
   };
 }
 
@@ -35,5 +37,10 @@ export const configuration = (): AppConfig => ({
       process.env.UPLOAD_SERVICE_URL ?? `http://localhost:${process.env.PORT_UPLOAD ?? "4002"}`,
     learning:
       process.env.LEARNING_SERVICE_URL ?? `http://localhost:${process.env.PORT_LEARNING ?? "4004"}`,
+    quiz:
+      process.env.QUIZ_SERVICE_URL ?? `http://localhost:${process.env.PORT_QUIZ ?? "4005"}`,
+    notification:
+      process.env.NOTIFICATION_SERVICE_URL ??
+      `http://localhost:${process.env.PORT_NOTIFICATION ?? "4007"}`,
   },
 });

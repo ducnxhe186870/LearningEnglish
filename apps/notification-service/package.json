@@ -2,7 +2,7 @@
   "name": "@duancanhan/notification-service",
   "version": "0.0.0",
   "private": true,
-  "description": "Placeholder — reserved for Phase 9 (notifications, email/push). No business logic yet.",
+  "description": "Notifications + review reminders (in-app + email).",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",
@@ -11,9 +11,17 @@
     "clean": "rimraf dist .turbo"
   },
   "dependencies": {
+    "@duancanhan/contracts": "workspace:*",
+    "@duancanhan/database": "workspace:*",
     "@nestjs/common": "^11.0.1",
+    "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.1",
+    "@nestjs/jwt": "^11.0.0",
     "@nestjs/platform-express": "^11.0.1",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "ioredis": "^5.4.1",
+    "nodemailer": "^6.9.16",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -22,7 +30,9 @@
     "@duancanhan/typescript-config": "workspace:*",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
+    "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^6.4.17",
     "eslint": "^9.17.0",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.3"

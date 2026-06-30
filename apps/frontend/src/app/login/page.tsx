@@ -3,7 +3,8 @@
 import { Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AuthDivider, GoogleButton } from "@/components/auth/google-button";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,13 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Surface a failed Google round-trip (Auth service redirects to ?error=google).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "google") {
+      setError(t("auth.login.googleError"));
+    }
+  }, [t]);
+
   async function signIn(e?: FormEvent) {
     e?.preventDefault();
     setError(null);
@@ -32,12 +40,22 @@ export default function LoginPage() {
       });
       if (!res.ok) throw new Error("invalid");
       const data = (await res.json()) as {
-        user: { fullName: string; email: string };
+        user: {
+          fullName: string;
+          email: string;
+          avatarUrl: string | null;
+          emailVerified: boolean;
+        };
         accessToken: string;
         refreshToken: string;
       };
       login(
-        { name: data.user.fullName, email: data.user.email },
+        {
+          name: data.user.fullName,
+          email: data.user.email,
+          avatarUrl: data.user.avatarUrl,
+          emailVerified: data.user.emailVerified,
+        },
         { accessToken: data.accessToken, refreshToken: data.refreshToken },
       );
       router.push("/dashboard");
@@ -49,6 +67,8 @@ export default function LoginPage() {
 
   return (
     <AuthShell title={t("auth.login.title")} subtitle={t("auth.login.subtitle")}>
+      <GoogleButton />
+      <AuthDivider />
       <form className="space-y-4" onSubmit={signIn}>
         <Input
           type="email"

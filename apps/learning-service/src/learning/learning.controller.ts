@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import { CurrentUser, type JwtPayload, JwtAccessGuard } from "../auth/jwt-access.guard";
@@ -13,6 +14,7 @@ import {
   CreateTopicDto,
   QuizResultDto,
   ReviewDto,
+  UpdatePreferencesDto,
   UpdateVocabularyDto,
 } from "./dto";
 import { LearningService } from "./learning.service";
@@ -37,9 +39,44 @@ export class LearningController {
     return this.learning.getStats(user.sub);
   }
 
+  @Get("leaderboard")
+  getLeaderboard(@CurrentUser() user: JwtPayload) {
+    return this.learning.getLeaderboard(user.sub);
+  }
+
+  @Patch("preferences")
+  updatePreferences(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdatePreferencesDto,
+  ) {
+    return this.learning.updatePreferences(user.sub, dto);
+  }
+
   @Get("topics/:id/vocabularies")
   listVocabularies(@CurrentUser() user: JwtPayload, @Param("id") topicId: string) {
     return this.learning.listVocabularies(user.sub, topicId);
+  }
+
+  // Declared before any `vocabularies/:id` route so these static paths aren't read as ids.
+  @Get("vocabularies/favorites")
+  listFavorites(@CurrentUser() user: JwtPayload) {
+    return this.learning.listFavorites(user.sub);
+  }
+
+  @Get("vocabularies/search")
+  searchVocabularies(
+    @CurrentUser() user: JwtPayload,
+    @Query("q") q: string,
+  ) {
+    return this.learning.searchVocabularies(user.sub, q ?? "");
+  }
+
+  @Get("vocabularies/by-file/:fileId")
+  listVocabulariesByFile(
+    @CurrentUser() user: JwtPayload,
+    @Param("fileId") fileId: string,
+  ) {
+    return this.learning.listVocabulariesByFile(user.sub, fileId);
   }
 
   @Get("vocabularies/:id/flashcard")

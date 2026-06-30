@@ -7,8 +7,14 @@ export interface AuthConfig {
     refreshTtl: number;
     resetSecret: string;
     resetTtl: number;
+    verifyTtl: number;
   };
   webUrl: string;
+  google: {
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+  };
   smtp: {
     host: string;
     port: number;
@@ -34,9 +40,19 @@ export const configuration = (): AuthConfig => ({
     resetSecret:
       process.env.JWT_RESET_SECRET ?? process.env.JWT_ACCESS_SECRET ?? "",
     resetTtl: num(process.env.JWT_RESET_TTL, 1_800), // 30 minutes
+    verifyTtl: num(process.env.JWT_VERIFY_TTL, 86_400), // 24 hours
   },
   // Where the reset link points (the frontend). Defaults to local dev port.
   webUrl: process.env.APP_WEB_URL ?? "http://localhost:3009",
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID ?? "",
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    // Must EXACTLY match an Authorized redirect URI in the Google Cloud console.
+    // Points at the gateway callback (the only externally-exposed service).
+    redirectUri:
+      process.env.GOOGLE_REDIRECT_URI ??
+      "http://localhost:4000/api/auth/google/callback",
+  },
   smtp: {
     host: process.env.SMTP_HOST ?? "smtp.gmail.com",
     port: num(process.env.SMTP_PORT, 465),

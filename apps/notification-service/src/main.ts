@@ -1,17 +1,21 @@
 import "reflect-metadata";
-import { Logger } from "@nestjs/common";
+import { Logger, ValidationPipe } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
-  app.enableShutdownHooks();
-  const port = Number(process.env.PORT_NOTIFICATION ?? 4007);
-  await app.listen(port);
-  Logger.log(
-    `Notification Service (placeholder) listening on http://localhost:${String(port)}`,
-    "Bootstrap",
+  const config = app.get(ConfigService);
+
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
+  app.enableShutdownHooks();
+
+  const port = config.getOrThrow<number>("port");
+  await app.listen(port);
+  Logger.log(`Notification Service listening on http://localhost:${port}`, "Bootstrap");
 }
 
 void bootstrap();

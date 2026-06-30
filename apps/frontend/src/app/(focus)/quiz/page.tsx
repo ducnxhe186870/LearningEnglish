@@ -1,30 +1,56 @@
 "use client";
 
-import { ArrowRight, Check, Clock, Lightbulb, Trophy, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  Lightbulb,
+  Trophy,
+  Volume2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useT } from "@/i18n/client";
-import { recordQuizApi, useQuiz } from "@/lib/api";
+import { queryKeys, recordQuizApi, useQuiz } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+const KIND_LABEL: Record<string, string> = {
+  "fill-blank": "quiz.kindFillBlank",
+  "word-to-meaning": "quiz.kindWordToMeaning",
+  "meaning-to-word": "quiz.kindMeaningToWord",
+  listening: "quiz.kindListening",
+  spelling: "quiz.kindSpelling",
+};
 
 const SECONDS_PER_QUESTION = 45;
 
 export default function QuizPage() {
   const t = useT();
+  const queryClient = useQueryClient();
   const { data: questions = [], isLoading } = useQuiz();
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [revealed, setRevealed] = useState(false); // spelling submitted
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(SECONDS_PER_QUESTION);
 
   const question = questions[index];
-  const answered = selected !== null;
+  const kind = question?.kind ?? "fill-blank";
+  const isSpelling = kind === "spelling";
+  const answered = selected !== null || revealed;
+  const typedCorrect =
+    revealed &&
+    typed.trim().toLowerCase() === (question?.blankAnswer ?? "").toLowerCase();
   const total = questions.length;
 
   const advance = useCallback(() => {
@@ -32,15 +58,22 @@ export default function QuizPage() {
       setDone(true);
       // Persist the final result (the latest correct count includes this question).
       setScore((s) => {
-        void recordQuizApi(s, total).catch(() => undefined);
+        void recordQuizApi(s, total)
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.activity });
+          })
+          .catch(() => undefined);
         return s;
       });
       return;
     }
     setIndex((i) => i + 1);
     setSelected(null);
+    setTyped("");
+    setRevealed(false);
     setSecondsLeft(SECONDS_PER_QUESTION);
-  }, [index, total]);
+  }, [index, total, queryClient]);
 
   useEffect(() => {
     if (answered || done || total === 0) return;
@@ -54,6 +87,21 @@ export default function QuizPage() {
     if (answered || !question) return;
     setSelected(optionId);
     if (optionId === question.correctOptionId) setScore((s) => s + 1);
+  }
+
+  function submitSpelling() {
+    if (answered || !question || !typed.trim()) return;
+    const correct =
+      typed.trim().toLowerCase() === question.blankAnswer.toLowerCase();
+    setRevealed(true);
+    if (correct) setScore((s) => s + 1);
+  }
+
+  function speak(text: string) {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    window.speechSynthesis.speak(utter);
   }
 
   const exit = (
@@ -134,13 +182,74 @@ export default function QuizPage() {
       <div className="flex-1 space-y-4 px-5 pt-3">
         <Card>
           <Badge className="mb-3 bg-primary/15 text-primary-light">
-            {t("quiz.fillBlank")}
+            {t(KIND_LABEL[kind] ?? "quiz.kindFillBlank")}
           </Badge>
-          <p className="text-xl font-bold leading-snug">{question.prompt}</p>
+          {kind === "listening" ? (
+            <div className="flex flex-col items-center gap-3 py-4">
+              <button
+                type="button"
+                onClick={() => speak(question.audioWord ?? "")}
+                aria-label={t("quiz.playAudio")}
+                className="grid size-16 place-items-center rounded-full bg-brand-gradient text-white shadow-lg shadow-primary/30 transition-transform hover:scale-105"
+              >
+                <Volume2 className="size-7" />
+              </button>
+              <p className="text-sm text-muted">{t("quiz.tapToListen")}</p>
+            </div>
+          ) : (
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-xl font-bold leading-snug">{question.prompt}</p>
+              {isSpelling ? (
+                <button
+                  type="button"
+                  onClick={() => speak(question.audioWord ?? "")}
+                  aria-label={t("quiz.playAudio")}
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground"
+                >
+                  <Volume2 className="size-4" />
+                </button>
+              ) : null}
+            </div>
+          )}
         </Card>
 
-        <div className="space-y-3">
-          {question.options.map((opt) => {
+        {isSpelling ? (
+          <div className="space-y-3">
+            <Input
+              autoFocus
+              value={typed}
+              disabled={revealed}
+              placeholder={t("quiz.typePlaceholder")}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") submitSpelling();
+              }}
+              className={cn(
+                revealed && typedCorrect && "border-accent/60",
+                revealed && !typedCorrect && "border-danger/60",
+              )}
+            />
+            {revealed && !typedCorrect ? (
+              <p className="text-sm text-muted">
+                {t("quiz.correctAnswer")}{" "}
+                <span className="font-bold text-accent">
+                  {question.blankAnswer}
+                </span>
+              </p>
+            ) : null}
+            {!revealed ? (
+              <Button
+                className="w-full"
+                disabled={!typed.trim()}
+                onClick={submitSpelling}
+              >
+                {t("quiz.check")}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {question.options.map((opt) => {
             const isCorrect = opt.id === question.correctOptionId;
             const isChosen = opt.id === selected;
             const showCorrect = answered && isCorrect;
@@ -182,14 +291,15 @@ export default function QuizPage() {
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
 
         {answered ? (
           <Card className="animate-fade-up border-l-2 border-accent/60">
             <div className="mb-1.5 flex items-center gap-2 text-accent">
               <Lightbulb className="size-4" />
               <span className="font-bold">
-                {selected === question.correctOptionId
+                {(isSpelling ? typedCorrect : selected === question.correctOptionId)
                   ? t("quiz.spotOn")
                   : t("quiz.notQuite")}
               </span>

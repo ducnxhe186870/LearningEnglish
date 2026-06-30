@@ -19,10 +19,23 @@ generator client {
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  // Nullable: OAuth users (e.g. Google) have no local password.
+  passwordHash String?  @map("password_hash")
   fullName     String   @map("full_name")
+  avatarUrl    String?  @map("avatar_url") // small downscaled JPEG data URL
+  emailVerified Boolean @default(false) @map("email_verified")
   role         String   @default("user")
+  // Identity provider: "local" (email/password) or "google".
+  provider     String   @default("local")
+  providerId   String?  @map("provider_id") // stable subject id from the OAuth provider
   createdAt    DateTime @default(now()) @map("created_at")
+
+  // Gamification + preferences (see Learning service).
+  xp             Int       @default(0)
+  currentStreak  Int       @default(0) @map("current_streak")
+  longestStreak  Int       @default(0) @map("longest_streak")
+  lastActiveDate DateTime? @map("last_active_date") @db.Date
+  dailyGoal      Int       @default(20) @map("daily_goal")
 
   topics           Topic[]
   uploadedFiles    UploadedFile[]
@@ -91,6 +104,10 @@ model Vocabulary {
   vietnameseMeaning String   @map("vietnamese_meaning")
   exampleSentence   String   @map("example_sentence")
   cefrLevel         String   @map("cefr_level")
+  grammarTip        String?  @map("grammar_tip")
+  // Normalized {x,y,w,h} bounding box of the object in the source image (0–1). Image uploads only.
+  box               Json?
+  isFavorite        Boolean  @default(false) @map("is_favorite")
   createdAt         DateTime @default(now()) @map("created_at")
 
   topic            Topic              @relation(fields: [topicId], references: [id], onDelete: Cascade)
@@ -194,6 +211,7 @@ model QuizAnswer {
 model Notification {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
+  type      String   @default("info") // info | vocab_ready | review_reminder
   title     String
   content   String
   isRead    Boolean  @default(false) @map("is_read")

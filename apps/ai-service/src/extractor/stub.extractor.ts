@@ -13,8 +13,9 @@ export class StubExtractor implements VocabExtractor {
   extract(input: ExtractionInput): Promise<ExtractionResult> {
     this.logger.warn("Using STUB extractor (no GEMINI_API_KEY set) — results are placeholders");
 
+    const isImage = Boolean(input.image);
     const words = this.pickWords(input.text);
-    const items: VocabularyItem[] = words.map((word) => ({
+    const items: VocabularyItem[] = words.map((word, i) => ({
       word,
       ipa: `/${word}/`,
       stress: word,
@@ -22,6 +23,9 @@ export class StubExtractor implements VocabExtractor {
       vietnameseMeaning: `nghĩa của "${word}"`,
       exampleSentence: `This is an example with the word ${word}.`,
       cefrLevel: CefrLevel.B1,
+      grammarTip: `Mẹo ngữ pháp mẫu cho "${word}".`,
+      // Demo boxes so the image-hotspot UI is exercisable without a real API key.
+      ...(isImage ? { box: { x: 0.25 + i * 0.05, y: 0.3, w: 0.3, h: 0.3 } } : {}),
     }));
 
     return Promise.resolve({ items, raw: { provider: "stub" } });

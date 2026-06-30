@@ -48,13 +48,13 @@ export default function UploadPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [fileName, setFileName] = useState<string | null>(null);
   const [foundWords, setFoundWords] = useState(0);
-  const [importedTopicId, setImportedTopicId] = useState<string | null>(null);
+  const [uploadedFileId, setUploadedFileId] = useState<string | null>(null);
 
   function reset() {
     setPhase("idle");
     setFileName(null);
     setFoundWords(0);
-    setImportedTopicId(null);
+    setUploadedFileId(null);
   }
 
   async function start(file: File) {
@@ -65,11 +65,12 @@ export default function UploadPage() {
       const before = await apiFetch<RawTopic[]>("/topics").catch(() => []);
       const beforeMap = new Map(before.map((x) => [x.id, x.wordCount]));
 
-      await uploadFile(file); // streams Client → Gateway → Upload → R2
+      const result = await uploadFile(file); // streams Client → Gateway → Upload → R2
+      setUploadedFileId(result.fileId);
       setPhase("extracting");
 
       // Poll for the AI → Learning pipeline to land (event-driven, async).
-      const target = await pollForImport(beforeMap, 15_000);
+      const target = await pollForImport(beforeMap, 30_000);
       void qc.invalidateQueries({ queryKey: queryKeys.topics });
       void qc.invalidateQueries({ queryKey: queryKeys.stats });
       void qc.invalidateQueries({ queryKey: queryKeys.uploads });
@@ -77,7 +78,6 @@ export default function UploadPage() {
       void uploads.refetch();
 
       if (target) {
-        setImportedTopicId(target.id);
         setFoundWords(target.added);
       }
       setPhase("done");
@@ -203,12 +203,12 @@ export default function UploadPage() {
                       </p>
                     </div>
                     <div className="flex w-full max-w-xs flex-col gap-2 sm:flex-row">
-                      {importedTopicId ? (
+                      {uploadedFileId ? (
                         <Button
                           variant="accent"
                           className="flex-1"
                           onClick={() =>
-                            router.push(`/vocab/${importedTopicId}` as Route)
+                            router.push(`/uploads/${uploadedFileId}` as Route)
                           }
                         >
                           {t("upload.viewVocabulary")}
@@ -313,31 +313,33 @@ function UploadRow({ record }: { record: UploadRecord }) {
   const Icon = FILE_ICONS[record.fileType];
   const failed = record.status === "failed";
   return (
-    <Card className="flex items-center gap-3 p-3.5">
-      <div
-        className={cn(
-          "grid size-10 shrink-0 place-items-center rounded-xl",
-          failed ? "bg-danger/10 text-danger" : "bg-accent/10 text-accent",
-        )}
-      >
-        <Icon className="size-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{record.fileName}</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs">
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              failed ? "bg-danger" : "bg-accent",
-            )}
-          />
-          <span className={failed ? "text-danger" : "text-muted"}>
-            {failed
-              ? t("upload.failedReason", { error: record.error ?? "" })
-              : t("upload.processedWords", { count: record.wordCount ?? 0 })}
-          </span>
-        </p>
-      </div>
-    </Card>
+    <Link href={`/uploads/${record.id}` as Route} className="block">
+      <Card className="flex items-center gap-3 p-3.5 transition-colors hover:border-primary/30 hover:bg-[oklch(0_0_0_/_3%)]">
+        <div
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            failed ? "bg-danger/10 text-danger" : "bg-accent/10 text-accent",
+          )}
+        >
+          <Icon className="size-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{record.fileName}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs">
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                failed ? "bg-danger" : "bg-accent",
+              )}
+            />
+            <span className={failed ? "text-danger" : "text-muted"}>
+              {failed
+                ? t("upload.failedReason", { error: record.error ?? "" })
+                : t("upload.processedWords", { count: record.wordCount ?? 0 })}
+            </span>
+          </p>
+        </div>
+      </Card>
+    </Link>
   );
 }

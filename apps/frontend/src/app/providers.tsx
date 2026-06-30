@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { ToastProvider } from "@/components/ui/toast";
 import { I18nProvider } from "@/i18n/client";
 import type { Locale } from "@/i18n/config";
 
@@ -33,7 +34,9 @@ export function Providers({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider initialLocale={initialLocale}>{children}</I18nProvider>
+      <I18nProvider initialLocale={initialLocale}>
+        <ToastProvider>{children}</ToastProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

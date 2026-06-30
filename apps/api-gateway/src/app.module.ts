@@ -13,6 +13,7 @@ import { configuration } from "./config/configuration";
 import { validateEnv } from "./config/env.validation";
 import { HealthController } from "./health/health.controller";
 import { ProxyModule } from "./proxy/proxy.module";
+import { RealtimeModule } from "./realtime/realtime.module";
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { ProxyModule } from "./proxy/proxy.module";
       }),
     }),
     ProxyModule,
+    RealtimeModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

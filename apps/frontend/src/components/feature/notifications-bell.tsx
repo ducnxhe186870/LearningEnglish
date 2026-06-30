@@ -1,38 +1,48 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  Award,
   Bell,
+  BookOpenCheck,
   CheckCheck,
-  FileText,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { useT } from "@/i18n/client";
-import { useActivity } from "@/lib/api";
-import type { ActivityItem } from "@/lib/types";
+import {
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+  queryKeys,
+  useNotifications,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<ActivityItem["kind"], LucideIcon> = {
-  achievement: Award,
-  "review-due": Bell,
-  streak: Sparkles,
-  upload: FileText,
+const ICONS: Record<string, LucideIcon> = {
+  review_reminder: BookOpenCheck,
+  vocab_ready: Sparkles,
+  info: Bell,
 };
 
-/** Notification bell that opens a slide-out Sheet listing recent alerts. */
+/** Notification bell that opens a slide-out Sheet listing real alerts. */
 export function NotificationsBell({ className }: { className?: string }) {
   const t = useT();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { data: activityFeed = [] } = useActivity();
-  // Local read-state — server would own this; everything starts unread.
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
-  const unreadCount = activityFeed.filter((a) => !readIds.has(a.id)).length;
+  const { data: notifications = [] } = useNotifications();
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  function invalidate() {
+    void qc.invalidateQueries({ queryKey: queryKeys.notifications });
+  }
+
+  function markOne(id: string) {
+    markNotificationReadApi(id).then(invalidate).catch(() => undefined);
+  }
 
   function markAllRead() {
-    setReadIds(new Set(activityFeed.map((a) => a.id)));
+    markAllNotificationsReadApi().then(invalidate).catch(() => undefined);
   }
 
   return (
@@ -76,46 +86,50 @@ export function NotificationsBell({ className }: { className?: string }) {
           </button>
         </div>
 
-        <ul className="divide-y divide-card-border">
-          {activityFeed.map((item) => {
-            const Icon = ICONS[item.kind];
-            const unread = !readIds.has(item.id);
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReadIds((prev) => new Set(prev).add(item.id))
-                  }
-                  className={cn(
-                    "flex w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-[oklch(0_0_0_/_4%)]",
-                    unread && "bg-primary/[0.06]",
-                  )}
-                >
-                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(0_0_0_/_8%)] text-primary-light">
-                    <Icon className="size-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold">
-                        {item.title}
-                      </p>
-                      {unread ? (
-                        <span className="size-2 shrink-0 rounded-full bg-primary-light" />
-                      ) : null}
+        {notifications.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-muted">
+            {t("notifications.empty")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-card-border">
+            {notifications.map((item) => {
+              const Icon = ICONS[item.type] ?? Bell;
+              const unread = !item.isRead;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => unread && markOne(item.id)}
+                    className={cn(
+                      "flex w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-[oklch(0_0_0_/_4%)]",
+                      unread && "bg-primary/[0.06]",
+                    )}
+                  >
+                    <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[oklch(0_0_0_/_8%)] text-primary-light">
+                      <Icon className="size-4" />
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                      {item.detail}
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {item.timeAgo}
-                    </p>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold">
+                          {item.title}
+                        </p>
+                        {unread ? (
+                          <span className="size-2 shrink-0 rounded-full bg-primary-light" />
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                        {item.content}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {item.timeAgo}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Sheet>
     </>
   );

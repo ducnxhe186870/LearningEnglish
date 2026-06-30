@@ -26,7 +26,9 @@ export const VOCAB_PROMPT = [
   "Turn what you see into vocabulary words even when the image contains no written text.",
   "If the content is text: extract the most useful vocabulary words from it.",
   "For each word return: word, ipa (IPA pronunciation), stress (stressed syllable),",
-  "partOfSpeech, vietnameseMeaning (in Vietnamese), exampleSentence, and cefrLevel (A1-C2).",
+  "partOfSpeech, vietnameseMeaning (in Vietnamese), exampleSentence, cefrLevel (A1-C2),",
+  "and grammarTip: a SHORT grammar/usage note in Vietnamese (e.g. common collocations,",
+  "irregular forms, countable/uncountable, preposition it goes with). Keep grammarTip under 140 characters.",
   "Return between 5 and 20 items. Never return an empty list if the image shows anything.",
   "Respond with JSON only.",
 ].join(" ");

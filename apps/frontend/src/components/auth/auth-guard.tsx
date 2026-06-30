@@ -12,16 +12,20 @@ import { useAuthStore } from "@/store/auth-store";
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken);
-  const [hydrated, setHydrated] = useState(() =>
-    useAuthStore.persist.hasHydrated(),
-  );
+  // Start false on every render (server included). The persist API only exists
+  // on the client — touching it during SSR throws, since the middleware skips
+  // attaching `.persist` when no storage (window/localStorage) is available.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const unsub = useAuthStore.persist.onFinishHydration(() =>
-      setHydrated(true),
-    );
-    setHydrated(useAuthStore.persist.hasHydrated());
-    return unsub;
+    const { persist } = useAuthStore;
+    // Defensive: if persist somehow isn't attached, don't block the UI forever.
+    if (!persist) {
+      setHydrated(true);
+      return;
+    }
+    if (persist.hasHydrated()) setHydrated(true);
+    return persist.onFinishHydration(() => setHydrated(true));
   }, []);
 
   useEffect(() => {

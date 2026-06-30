@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import { EVENTS, type VocabExtractedPayload } from "@duancanhan/contracts";
-import { type Flashcard, prisma, type Topic, type Vocabulary } from "@duancanhan/database";
+import { type Flashcard, Prisma, prisma, type Topic, type Vocabulary } from "@duancanhan/database";
 import { EventPublisher } from "../events/event-publisher.service";
 import type { CreateTopicDto } from "./dto";
 
@@ -10,6 +10,11 @@ const DEFAULT_TOPIC_TITLE = "Imported Vocabulary";
 const SM2_INTERVALS = [1, 3, 7, 15, 30];
 /** Repetition level at which a word counts as "mastered". */
 const MASTERY_LEVEL = 3;
+
+/** Midnight (UTC) of the given date — used for day-granular streak math. */
+function startOfUtcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
 
 export interface TopicSummary {
   id: string;
@@ -26,6 +31,7 @@ export interface UpdateVocabularyInput {
   ipa?: string;
   vietnameseMeaning?: string;
   exampleSentence?: string;
+  isFavorite?: boolean;
 }
 
 @Injectable()
@@ -44,6 +50,20 @@ export class LearningService {
         where: { topicId, word: item.word },
       });
       if (existing) {
+        // Word already in this topic (re-upload / overlapping content). Re-associate
+        // it with the current file and refresh its bounding box from THIS analysis
+        // (set the new box, or clear a stale one if the word is no longer a boxed
+        // object) so the per-file view is correct and never silently empty.
+        await prisma.vocabulary.update({
+          where: { id: existing.id },
+          data: {
+            fileId: payload.fileId,
+            box: item.box
+              ? (item.box as unknown as Prisma.InputJsonValue)
+              : Prisma.DbNull,
+          },
+        });
+        created++;
         continue;
       }
       const vocab = await prisma.vocabulary.create({
@@ -57,6 +77,8 @@ export class LearningService {
           vietnameseMeaning: item.vietnameseMeaning,
           exampleSentence: item.exampleSentence,
           cefrLevel: item.cefrLevel,
+          grammarTip: item.grammarTip ?? null,
+          ...(item.box ? { box: item.box as unknown as Prisma.InputJsonValue } : {}),
         },
       });
       await prisma.flashcard.create({
@@ -130,22 +152,120 @@ export class LearningService {
     reviewsDue: number;
     topicsCount: number;
     wordsTotal: number;
+    xp: number;
+    currentStreak: number;
+    longestStreak: number;
+    dailyGoal: number;
+    reviewedToday: number;
   }> {
-    const [topicsCount, wordsTotal, wordsMastered, dueCount, withProgress] =
-      await Promise.all([
-        prisma.topic.count({ where: { userId } }),
-        prisma.vocabulary.count({ where: { topic: { userId } } }),
-        prisma.learningProgress.count({
-          where: { userId, repetitionLevel: { gte: MASTERY_LEVEL } },
-        }),
-        prisma.learningProgress.count({
-          where: { userId, nextReviewDate: { lte: new Date() } },
-        }),
-        prisma.learningProgress.count({ where: { userId } }),
-      ]);
+    const todayStart = startOfUtcDay(new Date());
+    const [
+      topicsCount,
+      wordsTotal,
+      wordsMastered,
+      dueCount,
+      withProgress,
+      reviewedToday,
+      user,
+    ] = await Promise.all([
+      prisma.topic.count({ where: { userId } }),
+      prisma.vocabulary.count({ where: { topic: { userId } } }),
+      prisma.learningProgress.count({
+        where: { userId, repetitionLevel: { gte: MASTERY_LEVEL } },
+      }),
+      prisma.learningProgress.count({
+        where: { userId, nextReviewDate: { lte: new Date() } },
+      }),
+      prisma.learningProgress.count({ where: { userId } }),
+      prisma.learningProgress.count({
+        where: { userId, lastReviewedAt: { gte: todayStart } },
+      }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { xp: true, currentStreak: true, longestStreak: true, dailyGoal: true },
+      }),
+    ]);
     // Cards never reviewed are also "due".
     const reviewsDue = dueCount + (wordsTotal - withProgress);
-    return { wordsMastered, reviewsDue, topicsCount, wordsTotal };
+    return {
+      wordsMastered,
+      reviewsDue,
+      topicsCount,
+      wordsTotal,
+      xp: user?.xp ?? 0,
+      currentStreak: user?.currentStreak ?? 0,
+      longestStreak: user?.longestStreak ?? 0,
+      dailyGoal: user?.dailyGoal ?? 20,
+      reviewedToday,
+    };
+  }
+
+  /** Top learners ranked by XP (then streak). Flags the current user's row. */
+  async getLeaderboard(userId: string): Promise<
+    { id: string; name: string; xp: number; currentStreak: number; isMe: boolean }[]
+  > {
+    const top = await prisma.user.findMany({
+      orderBy: [{ xp: "desc" }, { currentStreak: "desc" }],
+      take: 20,
+      select: { id: true, fullName: true, xp: true, currentStreak: true },
+    });
+    return top.map((u) => ({
+      id: u.id,
+      name: u.fullName,
+      xp: u.xp,
+      currentStreak: u.currentStreak,
+      isMe: u.id === userId,
+    }));
+  }
+
+  /** Update learning preferences (currently just the daily review goal). */
+  async updatePreferences(
+    userId: string,
+    patch: { dailyGoal?: number },
+  ): Promise<{ dailyGoal: number }> {
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(patch.dailyGoal !== undefined ? { dailyGoal: patch.dailyGoal } : {}),
+      },
+      select: { dailyGoal: true },
+    });
+    return { dailyGoal: user.dailyGoal };
+  }
+
+  /**
+   * Keep the daily streak alive and grant XP. Streak rules (day-granular, UTC):
+   * same day → unchanged; consecutive day → +1; any gap → reset to 1.
+   */
+  private async awardActivity(userId: string, xpGain: number): Promise<void> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { currentStreak: true, longestStreak: true, lastActiveDate: true },
+    });
+    if (!user) return;
+
+    const today = startOfUtcDay(new Date());
+    let streak: number;
+    if (!user.lastActiveDate) {
+      streak = 1;
+    } else {
+      const diffDays = Math.round(
+        (today.getTime() - startOfUtcDay(user.lastActiveDate).getTime()) / 86_400_000,
+      );
+      if (diffDays <= 0) streak = user.currentStreak || 1; // already active today
+      else if (diffDays === 1) streak = user.currentStreak + 1;
+      else streak = 1; // missed at least a day
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        xp: { increment: xpGain },
+        currentStreak: streak,
+        longestStreak: Math.max(user.longestStreak, streak),
+        lastActiveDate: today,
+      },
+    });
   }
 
   async updateVocabulary(
@@ -165,6 +285,7 @@ export class LearningService {
         ...(patch.exampleSentence !== undefined
           ? { exampleSentence: patch.exampleSentence }
           : {}),
+        ...(patch.isFavorite !== undefined ? { isFavorite: patch.isFavorite } : {}),
       },
     });
     // Keep the generated flashcard in sync.
@@ -226,6 +347,8 @@ export class LearningService {
         lastReviewedAt: new Date(),
       },
     });
+    // Each review keeps the daily streak alive and earns XP.
+    await this.awardActivity(userId, 10);
     return { nextReviewDate: saved.nextReviewDate, repetitionLevel: saved.repetitionLevel };
   }
 
@@ -250,6 +373,8 @@ export class LearningService {
     const quiz = await prisma.quiz.create({
       data: { userId, topicId, score: input.score, totalQuestions: input.totalQuestions },
     });
+    // Reward XP for each correct answer + keep the streak alive.
+    await this.awardActivity(userId, input.score * 5);
     return { id: quiz.id };
   }
 
@@ -289,6 +414,44 @@ export class LearningService {
       where: { topicId },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  /** Vocabulary extracted from a single uploaded file, in extraction order. */
+  async listVocabulariesByFile(userId: string, fileId: string): Promise<Vocabulary[]> {
+    return prisma.vocabulary.findMany({
+      where: { fileId, topic: { userId } },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  /** All vocab the user has starred, across every topic. */
+  async listFavorites(userId: string): Promise<Vocabulary[]> {
+    return prisma.vocabulary.findMany({
+      where: { isFavorite: true, topic: { userId } },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /** Search the user's vocab by word or meaning (uses the `word` index). */
+  async searchVocabularies(
+    userId: string,
+    query: string,
+  ): Promise<(Vocabulary & { topicTitle: string })[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const rows = await prisma.vocabulary.findMany({
+      where: {
+        topic: { userId },
+        OR: [
+          { word: { contains: q, mode: "insensitive" } },
+          { vietnameseMeaning: { contains: q, mode: "insensitive" } },
+        ],
+      },
+      orderBy: { word: "asc" },
+      take: 50,
+      include: { topic: { select: { title: true } } },
+    });
+    return rows.map(({ topic, ...v }) => ({ ...v, topicTitle: topic.title }));
   }
 
   async getFlashcard(userId: string, vocabularyId: string): Promise<Flashcard> {

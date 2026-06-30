@@ -1,10 +1,11 @@
 "use client";
 
-import { Clock, FileText, Sparkles } from "lucide-react";
+import { Clock, FileText, Flame, Sparkles, Star, Target } from "lucide-react";
 import Link from "next/link";
 import { TopBar } from "@/components/nav/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { TopicCard } from "@/components/feature/topic-card";
 import { useT } from "@/i18n/client";
 import { useMe, useStats, useTopics } from "@/lib/api";
@@ -30,6 +31,54 @@ export default function DashboardPage() {
           </h1>
           <p className="text-sm text-muted">{t("dashboard.snapshot")}</p>
         </header>
+
+        {/* Gamification strip: streak, XP, and today's review goal */}
+        <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-2xl bg-danger/10 text-danger">
+              <Flame className="size-5" />
+            </span>
+            <div>
+              <p className="text-2xl font-extrabold leading-none">
+                {stats.data?.currentStreak ?? 0}
+              </p>
+              <p className="text-xs text-muted">{t("dashboard.streakDays")}</p>
+            </div>
+          </div>
+          <div className="hidden h-10 w-px bg-card-border sm:block" />
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary-light">
+              <Star className="size-5" />
+            </span>
+            <div>
+              <p className="text-2xl font-extrabold leading-none">
+                {stats.data?.xp ?? 0}
+              </p>
+              <p className="text-xs text-muted">{t("dashboard.totalXp")}</p>
+            </div>
+          </div>
+          <div className="hidden h-10 w-px bg-card-border sm:block" />
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
+              <span className="flex items-center gap-1.5">
+                <Target className="size-3.5" />
+                {t("dashboard.dailyGoal")}
+              </span>
+              <span className="tabular-nums">
+                {stats.data?.reviewedToday ?? 0}/{stats.data?.dailyGoal ?? 20}
+              </span>
+            </div>
+            <Progress
+              tone="accent"
+              value={Math.min(
+                100,
+                ((stats.data?.reviewedToday ?? 0) /
+                  Math.max(1, stats.data?.dailyGoal ?? 20)) *
+                  100,
+              )}
+            />
+          </div>
+        </Card>
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">

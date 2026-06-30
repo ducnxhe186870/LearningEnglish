@@ -5,6 +5,10 @@ import {
   Library,
   Layers,
   ListChecks,
+  Headphones,
+  Mic,
+  Heart,
+  Trophy,
   Settings,
   Upload,
   LogOut,
@@ -31,6 +35,10 @@ const NAV: NavItem[] = [
   { href: "/vocab", labelKey: "nav.myTopics", icon: Library, match: ["/vocab"] },
   { href: "/study", labelKey: "nav.studyQueue", icon: Layers },
   { href: "/quiz", labelKey: "nav.quizzes", icon: ListChecks },
+  { href: "/listen", labelKey: "nav.listen", icon: Headphones },
+  { href: "/speak", labelKey: "nav.speak", icon: Mic },
+  { href: "/favorites", labelKey: "nav.favorites", icon: Heart },
+  { href: "/leaderboard", labelKey: "nav.leaderboard", icon: Trophy },
   { href: "/profile", labelKey: "nav.settings", icon: Settings },
 ];
 

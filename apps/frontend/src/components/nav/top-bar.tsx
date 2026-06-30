@@ -41,7 +41,7 @@ export function TopBar({
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
     const q = query.trim();
-    router.push((q ? `/vocab?q=${encodeURIComponent(q)}` : "/vocab") as Route);
+    router.push((q ? `/search?q=${encodeURIComponent(q)}` : "/search") as Route);
   }
 
   return (

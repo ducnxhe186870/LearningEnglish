@@ -4,6 +4,7 @@ import { Lock, Mail, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { AuthDivider, GoogleButton } from "@/components/auth/google-button";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,12 +38,22 @@ export default function RegisterPage() {
       });
       if (!res.ok) throw new Error("failed");
       const data = (await res.json()) as {
-        user: { fullName: string; email: string };
+        user: {
+          fullName: string;
+          email: string;
+          avatarUrl: string | null;
+          emailVerified: boolean;
+        };
         accessToken: string;
         refreshToken: string;
       };
       login(
-        { name: data.user.fullName, email: data.user.email },
+        {
+          name: data.user.fullName,
+          email: data.user.email,
+          avatarUrl: data.user.avatarUrl,
+          emailVerified: data.user.emailVerified,
+        },
         { accessToken: data.accessToken, refreshToken: data.refreshToken },
       );
       router.push("/dashboard");
@@ -57,6 +68,8 @@ export default function RegisterPage() {
       title={t("auth.register.title")}
       subtitle={t("auth.register.subtitle")}
     >
+      <GoogleButton />
+      <AuthDivider />
       <form className="space-y-4" onSubmit={submit}>
         <Input
           type="text"

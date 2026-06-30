@@ -2,12 +2,14 @@
 
 import { Check, RotateCcw, Volume2, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Logo } from "@/components/brand/logo";
+import { PronunciationButton } from "@/components/feature/pronunciation-button";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useT } from "@/i18n/client";
-import { recordReviewApi, useStudyDeck } from "@/lib/api";
+import { queryKeys, recordReviewApi, useStudyDeck } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const RATINGS = [
@@ -18,12 +20,27 @@ const RATINGS = [
 
 export default function StudyPage() {
   const t = useT();
+  const queryClient = useQueryClient();
   const { data: deck = [], isLoading } = useStudyDeck();
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
+  const reviewedRef = useRef(false);
 
   const card = deck[index];
+
+  // Reviews update SM-2 progress server-side; refresh the dashboard stats,
+  // topic mastery, and activity once the user leaves so they don't see stale
+  // numbers. studyDeck is intentionally not invalidated mid-session.
+  useEffect(() => {
+    return () => {
+      if (!reviewedRef.current) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.topics });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.activity });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.studyDeck });
+    };
+  }, [queryClient]);
 
   const advance = useCallback(() => {
     setIndex((i) => {
@@ -38,7 +55,10 @@ export default function StudyPage() {
 
   const rate = useCallback(
     (rating: 1 | 2 | 3) => {
-      if (card) void recordReviewApi(card.id, rating).catch(() => undefined);
+      if (card) {
+        reviewedRef.current = true;
+        void recordReviewApi(card.id, rating).catch(() => undefined);
+      }
       advance();
     },
     [card, advance],
@@ -207,6 +227,9 @@ export default function StudyPage() {
       <div className="space-y-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {flipped ? (
           <>
+            {card ? (
+              <PronunciationButton target={card.word} className="pb-1" />
+            ) : null}
             <div className="grid grid-cols-3 gap-3">
               {RATINGS.map((r) => (
                 <button

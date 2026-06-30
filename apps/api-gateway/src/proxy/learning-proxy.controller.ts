@@ -34,8 +34,33 @@ export class LearningProxyController {
     return this.proxy.forward(req, res, this.base());
   }
 
+  @Get("leaderboard")
+  getLeaderboard(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Patch("preferences")
+  updatePreferences(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
   @Get("topics/:id/vocabularies")
   listVocabularies(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Get("vocabularies/favorites")
+  listFavorites(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Get("vocabularies/search")
+  searchVocabularies(@Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.proxy.forward(req, res, this.base());
+  }
+
+  @Get("vocabularies/by-file/:fileId")
+  listVocabulariesByFile(@Req() req: Request, @Res() res: Response): Promise<void> {
     return this.proxy.forward(req, res, this.base());
   }
 

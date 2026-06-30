@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, Trash2, Volume2 } from "lucide-react";
+import { Heart, Pencil, Trash2, Volume2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { WordCard } from "@/components/feature/word-card";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { CefrBadge, PosBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import {
   deleteVocabularyApi,
   queryKeys,
+  toggleFavoriteApi,
   updateVocabularyApi,
 } from "@/lib/api";
 import type { VocabularyCard } from "@/lib/types";
@@ -46,7 +48,24 @@ export function VocabSection({
     void qc.invalidateQueries({ queryKey: queryKeys.topics });
     void qc.invalidateQueries({ queryKey: queryKeys.stats });
     void qc.invalidateQueries({ queryKey: queryKeys.studyDeck });
+    void qc.invalidateQueries({ queryKey: queryKeys.favorites });
     if (topicId) void qc.invalidateQueries({ queryKey: queryKeys.topic(topicId) });
+  }
+
+  function toggleFavorite(word: VocabularyCard) {
+    const next = !word.isFavorite;
+    setWords((w) =>
+      w.map((x) => (x.id === word.id ? { ...x, isFavorite: next } : x)),
+    ); // optimistic
+    toggleFavoriteApi(word.id, next)
+      .then(() => qc.invalidateQueries({ queryKey: queryKeys.favorites }))
+      .catch(() =>
+        setWords((w) =>
+          w.map((x) =>
+            x.id === word.id ? { ...x, isFavorite: word.isFavorite } : x,
+          ),
+        ),
+      ); // revert on failure
   }
 
   function remove(word: VocabularyCard) {
@@ -89,6 +108,7 @@ export function VocabSection({
             word={word}
             onEdit={setEditing}
             onDelete={remove}
+            onToggleFavorite={toggleFavorite}
           />
         ))}
       </div>
@@ -123,6 +143,30 @@ export function VocabSection({
                         className="grid size-7 place-items-center rounded-full text-muted opacity-0 transition-all hover:bg-[oklch(0_0_0_/_8%)] hover:text-foreground group-hover:opacity-100"
                       >
                         <Volume2 className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(word)}
+                        aria-pressed={word.isFavorite}
+                        aria-label={t(
+                          word.isFavorite
+                            ? "topic.unfavorite"
+                            : "topic.favorite",
+                          { word: word.word },
+                        )}
+                        className={cn(
+                          "grid size-7 place-items-center rounded-full transition-all hover:bg-[oklch(0_0_0_/_8%)]",
+                          word.isFavorite
+                            ? "text-danger opacity-100"
+                            : "text-muted opacity-0 hover:text-foreground group-hover:opacity-100",
+                        )}
+                      >
+                        <Heart
+                          className={cn(
+                            "size-3.5",
+                            word.isFavorite && "fill-current",
+                          )}
+                        />
                       </button>
                     </div>
                     <span className="font-mono text-xs text-muted-foreground">

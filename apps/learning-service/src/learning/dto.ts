@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -42,6 +43,10 @@ export class UpdateVocabularyDto {
   @IsString()
   @MaxLength(2000)
   exampleSentence?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isFavorite?: boolean;
 }
 
 export class ReviewDto {
@@ -52,6 +57,13 @@ export class ReviewDto {
   @IsInt()
   @IsIn([1, 2, 3])
   rating!: 1 | 2 | 3;
+}
+
+export class UpdatePreferencesDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  dailyGoal?: number;
 }
 
 export class QuizResultDto {
